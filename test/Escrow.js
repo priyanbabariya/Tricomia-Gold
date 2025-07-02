@@ -17,19 +17,20 @@ describe("Escrow", function () {
     await escrow.waitForDeployment();
 
     const FactoryContrect = await ethers.getContractFactory("FactoryContrect");
-    const factoryContrect = await FactoryContrect.deploy(escrow.target);
+    factoryContrect = await FactoryContrect.deploy(escrow.target);
 
     await factoryContrect.waitForDeployment();
 
-    console.log(escrow);
-    console.log(factoryContrect)
-
+    console.log(escrow.target);
+    console.log(factoryContrect.target);
   })
 
   it("shold tarnsfer Token" , async () => {
     const [owner , user1] = await ethers.getSigners();
 
     const address = await factoryContrect.createContrect();    
+
+    console.log(address)
 
   })
 

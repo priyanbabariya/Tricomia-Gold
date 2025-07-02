@@ -7,8 +7,11 @@ import "./HederaTokenService.sol";
 import "./IHederaTokenService.sol";
 import "./Milestone.sol";
 import "./Enum.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
-contract Escrow {
+contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     
     address public USDT_ADDRESS;
     address public USDC_ADDRESS;
@@ -22,7 +25,8 @@ contract Escrow {
     OrderType public orderType;
     SellerPaymentMileStoneStutes public sellerPaymentMileStoneStutes;
 
-    constructor(address _usdtAddress , address _usdcAddress , address _adminAddress , address _buyerAdress , address _sellerAddress) {
+    function initialize(address _usdtAddress , address _usdcAddress , address _adminAddress , address _buyerAdress , address _sellerAddress) public initializer {
+        __Ownable_init(msg.sender);
         USDT_ADDRESS = _usdtAddress;
         USDC_ADDRESS = _usdcAddress;
         OWNER_ADDRESS = msg.sender;
@@ -55,11 +59,6 @@ contract Escrow {
         SellerPaymentMileStoneStutes sellerPaymentStutes
     );
 
-
-    modifier onlyOwner { 
-        require(msg.sender == OWNER_ADDRESS , "Only owner can call this function");
-        _;
-    }
 
     modifier onlyAdmin {
         require(msg.sender == ADMIN_ADDDRESS , "Only Admin can call this function");
@@ -137,4 +136,6 @@ contract Escrow {
 
         emit DisputeRised(msg.sender , block.timestamp , buyerPaymentStutes , sellerPaymentStutes);
     }
+
+    function _authorizeUpgrade(address newImplementation) internal override onlyOwner {}
 } 
