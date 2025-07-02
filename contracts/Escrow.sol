@@ -76,15 +76,15 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
 
-    function sendMoney() public payable {
-        IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , msg.sender , address(this) , 100);
+    function sendMoney(uint _amount) public payable {
+        IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , msg.sender , address(this) , _amount);
     }
 
     function withdraw() public {
         IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , address(this) , msg.sender  , 100);
     }
 
-    function EscrowFullPay(uint256 _amount) public onlyBuyer {
+    function EscrowFullPay(uint256 _amount) public {
         uint256 payAmount = (_amount * 985) / 1000;
         uint256 royaltyAmount = (_amount * 15) / 1000;
 
