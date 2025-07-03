@@ -21,7 +21,7 @@ describe("Escrow", function () {
         ethers.ZeroAddress,
         "0x00000000000000000000000000000000005fa4b5",
         ethers.ZeroAddress,
-        "0xBFa14fbcF947fdD830067EEF7Ab18C00c4B6E230",
+        "0xbfa14fbcf947fdd830067eef7ab18c00c4b6e230",
         ethers.ZeroAddress,
       ],
       { initializer: "initialize" }
@@ -38,7 +38,6 @@ describe("Escrow", function () {
 
     myAc = new ethers.Wallet(process.env.ACCOUNT_PRIVATE_KEY , ethers.provider);
 
-    console.log(myAc)
   }, 10000);
 
   it("shold tarnsfer Token", async () => {
@@ -53,14 +52,13 @@ describe("Escrow", function () {
       "https://testnet.mirrornode.hedera.com/api/v1/contracts/"+escrow.target
     );
 
-    console.log(response);
 
     const tx = await new AccountAllowanceApproveTransaction()
       .approveTokenAllowance(
         "0.0.6268085", // USDC token ID
         "0.0.6255960", // the user's Hedera account ID
         response.data.contract_id, // your smart contract's account ID
-        ethers.parseEther("1") // amount of USDC to allow
+        ethers.parseEther("2") // amount of USDC to allow
       )
       .freezeWith(client)
       .sign(PrivateKey.fromStringECDSA(process.env.ACCOUNT_PRIVATE_KEY));
@@ -70,10 +68,11 @@ describe("Escrow", function () {
 
     console.log("Approval status:", receipt.status.toString());
 
-    try{
-      await escrow.connect(myAc).sendMoney(ethers.parseEther("1"));
-    } catch(err){
-      console.log(err)
-    }
+
+    console.log(allowanceAmount.data.allowances[0]?.amount)
+
+    
+      const txTr = await escrow.connect(myAc).sendMoney(ethers.parseEther("1"));
+     
   }, 10000);
 });

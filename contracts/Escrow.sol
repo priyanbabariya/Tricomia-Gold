@@ -59,6 +59,10 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         SellerPaymentMileStoneStutes sellerPaymentStutes
     );
 
+    event Amount (
+        uint256 amount
+    );
+
 
     modifier onlyAdmin {
         require(msg.sender == ADMIN_ADDDRESS , "Only Admin can call this function");
@@ -76,7 +80,11 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
 
-    function sendMoney(uint _amount) public payable {
+    function sendMoney(uint256 _amount) public payable {
+        ( int64 responseCode , uint256 allowanceAmount) =  IHederaTokenService(USDC_ADDRESS).allowance(USDC_ADDRESS, msg.sender , address(this));
+        require(allowanceAmount > 1 , "unsuisunt approvel");
+        console.log("allowance amount = " , allowanceAmount);
+        emit Amount(allowanceAmount);
         IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , msg.sender , address(this) , _amount);
     }
 
