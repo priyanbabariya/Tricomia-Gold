@@ -23,6 +23,8 @@ describe("Escrow", function () {
         ethers.ZeroAddress,
         "0xbfa14fbcf947fdd830067eef7ab18c00c4b6e230",
         ethers.ZeroAddress,
+        100,
+        1
       ],
       { initializer: "initialize" }
     );

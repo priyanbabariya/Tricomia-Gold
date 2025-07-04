@@ -5,15 +5,13 @@ pragma solidity ^0.8.28;
 import "hardhat/console.sol";
 import "./HederaTokenService.sol";
 import "./IHederaTokenService.sol";
-import "./Milestone.sol";
+import "./MilestoneContrect.sol";
 import "./Enum.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
-contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
-
-    
+contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     address public USDT_ADDRESS;
     address public USDC_ADDRESS;
     address public OWNER_ADDRESS;
@@ -22,36 +20,50 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     address public BUYER_ADDRESS;
     uint256 public ORDER_VALUE;
     OrderType public ORDER_TYPE;
+    MileStoneSetStutes public MILESTONE_SET_STUTES;
 
-    uint8 public orderConfirmExportCoaForBuyer;
-    uint8 public logisticsPickupVerifyForBuyer;
-    uint8 public customsClearanceForBuyer;
-    uint8 public deliveryConfirmImportCoaForBuyer;
-
-    uint8 public orderConfirmExportCoaForSeller;
-    uint8 public logisticsPickupVerifyForSeller;
-    uint8 public customsClearanceForSeller;
-    uint8 public deliveryConfirmImportCoaForSeller;
-
-    Milestone public mileStoneContrect;
+    MilestoneContrect public mileStoneContrect;
     OrderStutes public ORDER_STUTES;
-    SellerPaymentMileStoneStutes public sellerPaymentMileStoneStutes;
 
+    MileStone public sellerPaymentReleaseMileStone;
+    MileStone public buyerInstallmentMileStone;
+
+    OrderStutes public stutesBeforeDispute;
 
     struct MileStoneDetails {
+        MileStone milestone;
         uint256 amount;
-        InstallmentMileStone milestone;
+        uint8 amountPr;
+        uint256 startTime;
+        uint256 endTime;
+        bool completedFromBuyerSide;
+        bool completedFromSellerSide;
+        bool isCheckedForBuyer;
+        bool isCheckedForSeller;
     }
 
-    mapping(string => MileStoneDetails) public mileStoneDetails;
+    struct MilestoneParms {
+        uint8 amountPr;
+        uint256 startTime;
+        uint256 endTime;
+    }
 
+    mapping(uint8 => MileStoneDetails) public mileStoneDetails;
 
-    function initialize(address _usdtAddress , address _usdcAddress , address _adminAddress , address _buyerAdress , address _sellerAddress , uint256 _orderValue , OrderType _orderType) public initializer {
-        require(_usdtAddress != address(0) , "Invalid Usdt address");
-        require(_usdcAddress != address(0) , "Invalid Usdc address");
-        require(_adminAddress != address(0) , "Invalid Admin address");
-        require(_buyerAdress != address(0) , "Invalid Buyer address");
-        require(_sellerAddress != address(0) , "Invalid Seller addess");
+    function initialize(
+        address _usdtAddress,
+        address _usdcAddress,
+        address _adminAddress,
+        address _buyerAdress,
+        address _sellerAddress,
+        uint256 _orderValue,
+        OrderType _orderType
+    ) public initializer {
+        require(_usdtAddress != address(0), "Invalid Usdt address");
+        require(_usdcAddress != address(0), "Invalid Usdc address");
+        require(_adminAddress != address(0), "Invalid Admin address");
+        require(_buyerAdress != address(0), "Invalid Buyer address");
+        require(_sellerAddress != address(0), "Invalid Seller addess");
 
         __Ownable_init(msg.sender);
         USDT_ADDRESS = _usdtAddress;
@@ -64,12 +76,12 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         ORDER_TYPE = _orderType;
         ORDER_STUTES = OrderStutes.OPEN;
 
-        mileStoneContrect  = new Milestone();
+        mileStoneContrect = new MilestoneContrect();
     }
 
     event PaymentDetail(
         OrderType paymentType,
-        InstallmentMileStone mileStoneStutes,
+        MileStone mileStoneStutes,
         uint256 payAmount,
         uint256 royaltyAmount,
         uint256 totalAmount,
@@ -80,116 +92,392 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 payAmount,
         uint256 royaltyAmount,
         uint256 totalAmount,
-        SellerPaymentMileStoneStutes sellerPaymentMileStoneStutes
+        MileStone sellerPaymentMileStoneStutes,
+        address tokenAddress
     );
 
     event DisputeRised(
+        address disputeRaiser,
         uint256 time,
-        InstallmentMileStone buyerPaymentStutes,
-        SellerPaymentMileStoneStutes sellerPaymentStutes
+        MileStone buyerPaymentStutes,
+        MileStone sellerPaymentStutes
     );
 
-    event DisputeResolved(
-        uint256 time
+    event DisputeResolved(uint256 time);
+
+    event Amount(uint256 amount);
+
+    event MileStoneCreated(
+        MileStoneDetails orderConfirmExportCoa,
+        MileStoneDetails logisticsPickupVerify,
+        MileStoneDetails customsClearance,
+        MileStoneDetails deliveryConfirmImportCoa
     );
 
-    event Amount (
-        uint256 amount
-    );
-
-
-    modifier onlyAdmin {
-        require(msg.sender == ADMIN_ADDDRESS , "Only Admin can call this function");
-        _;
-    }
-     
-    modifier onlyBuyer {
-        require(msg.sender == BUYER_ADDRESS , "Only Buyer can call this function");
-        _;
-    }
-
-    modifier onlySeller {
-        require(msg.sender == SELLER_ADDRESS , "Only Seller can call this function");
+    modifier onlyAdmin() {
+        require(
+            msg.sender == ADMIN_ADDDRESS,
+            "Only Admin can call this function"
+        );
         _;
     }
 
-
-    function EscrowFullPay(address _token_address , uint256 _amount) public onlyBuyer {
-        require(_token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS , "Invalid token address");
-        require(_amount > 0 , "Invalid amount");
-
-        uint256 payAmount = (_amount * 985) / 1000;
-        uint256 royaltyAmount = (_amount * 15) / 1000;
-
-        int response = IHederaTokenService(_token_address).transferFrom(_token_address , BUYER_ADDRESS , address(this) , _amount);
-        require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
-        
-        mileStoneContrect.initMilStone(ORDER_TYPE);
-        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.FULL_PAYMENT , payAmount , royaltyAmount , _amount , _token_address);
+    modifier onlyBuyer() {
+        require(
+            msg.sender == BUYER_ADDRESS,
+            "Only Buyer can call this function"
+        );
+        _;
     }
 
-    function EscrowScheduledPay(address _token_address , uint256 _amount) public onlyBuyer {
-        require(_token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS , "Invalid token address");
-        require(_amount > 0 , "Invalid amount");
-        
-        uint256 payAmount = (_amount * 985) / 1000;
-        uint256 royaltyAmount = (_amount * 15) / 1000;
-
-        int response = IHederaTokenService(_token_address).transferFrom(_token_address , BUYER_ADDRESS , address(this) , _amount);
-        require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
-        mileStoneContrect.initMilStone(ORDER_TYPE);
-        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA , payAmount , royaltyAmount  , _amount , _token_address);
-
+    modifier onlySeller() {
+        require(
+            msg.sender == SELLER_ADDRESS,
+            "Only Seller can call this function"
+        );
+        _;
     }
 
-    function payInstallment(uint256 _amount , InstallmentMileStone _stutes) public onlyBuyer {
-        uint256 payAmount = (_amount * 985) / 1000;
-        uint256 royaltyAmount = (_amount * 15) / 1000;
+    function EscrowFullPay(address _token_address) public onlyBuyer {
+        require(
+            ORDER_STUTES == OrderStutes.OPEN,
+            "Unable to prosess due to mismatch of Order Stutes"
+        );
+        require(ORDER_TYPE == OrderType.ESCROW, "payment method is not escrow");
+        require(
+            _token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS,
+            "Invalid token address"
+        );
 
-        int response = IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , BUYER_ADDRESS , address(this) , _amount);
-        require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
-        mileStoneContrect.changeMilStoneStutesOfInstallMent(_stutes);
-        // emit PaymentDetail(orderType , _stutes, payAmount , royaltyAmount , _amount );
+        uint256 payAmount = (ORDER_VALUE * 985) / 1000;
+        uint256 royaltyAmount = (ORDER_VALUE * 15) / 1000;
+
+        int response = IHederaTokenService(_token_address).transferFrom(
+            _token_address,
+            BUYER_ADDRESS,
+            address(this),
+            ORDER_VALUE
+        );
+
+        require(
+            response == HederaResponseCodes.SUCCESS,
+            "transtion failed please try again"
+        );
+
+        ORDER_STUTES = OrderStutes.CLOSED_FOR_BUYER;
+        buyerInstallmentMileStone = MileStone.FULL_PAYMENT;
+
+        emit PaymentDetail(
+            OrderType.ESCROW,
+            MileStone.FULL_PAYMENT,
+            payAmount,
+            royaltyAmount,
+            ORDER_VALUE,
+            _token_address
+        );
     }
 
-    function relesePayToSeller(SellerPaymentMileStoneStutes _stutes , uint256 _amount) public onlyAdmin {
-        uint256 payAmount = (_amount * 985) / 1000;
-        uint256 royaltyAmount = (_amount * 15) / 1000;
+    function EscrowScheduledPay(
+        address _token_address,
+        uint8 mileStoneId
+    ) public onlyBuyer {
+        require(mileStoneId >= 0 && mileStoneId < 4, "Invalid MileStone Id");
+        require(
+            ORDER_STUTES == OrderStutes.OPEN,
+            "Unable to prosess due to mismatch of Order Stutes"
+        );
+        require(
+            MILESTONE_SET_STUTES == MileStoneSetStutes.MileStoneSet,
+            "Mile Stone has not been seted unable to prosess"
+        );
+        require(
+            ORDER_TYPE == OrderType.SCHEDULED,
+            "unable to prosse due to mismatch of Oredr Type"
+        );
+        require(
+            _token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS,
+            "Invalid token address"
+        );
 
-        int response =IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , address(this) , SELLER_ADDRESS , payAmount);
-        require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
-        mileStoneContrect.changeMilStoneStutesOfSellerPayment(_stutes);
-        emit SellerPaymentReleseDetail(payAmount , royaltyAmount , _amount , _stutes);
+        if (mileStoneId != 0) {
+            require(
+                !mileStoneDetails[mileStoneId].isCheckedForBuyer &&
+                    mileStoneDetails[mileStoneId - 1].isCheckedForBuyer,
+                "Invalid mileStone"
+            );
+        } else {
+            require(
+                !mileStoneDetails[mileStoneId].isCheckedForBuyer,
+                "Invalid milestone"
+            );
+        }
+
+        uint256 payAmount = (mileStoneDetails[mileStoneId].amount * 985) / 1000;
+        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) /
+            1000;
+
+        int response = IHederaTokenService(_token_address).transferFrom(
+            _token_address,
+            BUYER_ADDRESS,
+            address(this),
+            mileStoneDetails[mileStoneId].amount
+        );
+
+        require(
+            response == HederaResponseCodes.SUCCESS,
+            "transtion failed please try again"
+        );
+
+        mileStoneDetails[mileStoneId].isCheckedForBuyer = true;
+
+        if (mileStoneId == 3) {
+            ORDER_STUTES = OrderStutes.CLOSED_FOR_BUYER;
+        }
+
+        buyerInstallmentMileStone = mileStoneDetails[mileStoneId].milestone;
+
+        emit PaymentDetail(
+            OrderType.ESCROW,
+            MileStone.ORDER_CONFIRM_EXPORT_COA,
+            payAmount,
+            royaltyAmount,
+            mileStoneDetails[mileStoneId].amount,
+            _token_address
+        );
     }
 
-    function createMileStoneForBuyerInstallment(uint8 _orderConfirmExportCoa , uint8 _logisticsPickupVerify , uint8 _customsClearance , uint8 _deliveryConfirmImportCoa) public onlyAdmin {
-        require(_orderConfirmExportCoa > 0 , "order_Confirm_Export_Coa milestone value can't be 0");
-        require(_logisticsPickupVerify > 0 , "logistics_Pickup_Verify milestone value can't be 0");
-        require(_customsClearance > 0 , "customs_Clearance milestone value can't be 0");
-        require(_deliveryConfirmImportCoa > 0 , "delivery_Confirm_Import_Coa milestone value can't be 0");
+    function relesePayToSeller(
+        uint8 mileStoneId,
+        address _token_address
+    ) public onlyAdmin onlyOwner {
+        require(mileStoneId >= 0 && mileStoneId < 4, "Invalid MileStone Id");
+        require(
+            _token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS,
+            "Invalid token address"
+        );
+        require(
+            ORDER_STUTES == OrderStutes.OPEN ||
+                ORDER_STUTES == OrderStutes.CLOSED_FOR_BUYER,
+            "Unable to prosess due to mismatch of Order Stutes"
+        );
+        require(
+            MILESTONE_SET_STUTES == MileStoneSetStutes.MileStoneSet,
+            "Mile Stone has not been seted unable to prosess"
+        );
 
-        // buyerInstallmentMileStone["ORDER_CONFIRM_EXPORT_COA"] = _orderConfirmExportCoa;
-        // buyerInstallmentMileStone["LOGISTICS_PICKUP_VERIFY"] = _logisticsPickupVerify;
-        // buyerInstallmentMileStone["CUSTOMS_CLEARANCE"] = _customsClearance;
-        // buyerInstallmentMileStone["DELIVERY_CONFIRM_IMPORT_COA"] = _deliveryConfirmImportCoa;
+        if (mileStoneId != 0) {
+            require(
+                !mileStoneDetails[mileStoneId].isCheckedForSeller &&
+                    mileStoneDetails[mileStoneId - 1].isCheckedForSeller,
+                "Invalid mileStone"
+            );
+        } else {
+            require(
+                !mileStoneDetails[mileStoneId].isCheckedForSeller,
+                "Invalid milestone"
+            );
+        }
+
+        uint256 payAmount = (mileStoneDetails[mileStoneId].amount * 985) / 1000;
+        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) /
+            1000;
+
+        int response = IHederaTokenService(_token_address).transferFrom(
+            _token_address,
+            address(this),
+            SELLER_ADDRESS,
+            payAmount
+        );
+
+        require(
+            response == HederaResponseCodes.SUCCESS,
+            "transtion failed please try again"
+        );
+
+        mileStoneDetails[mileStoneId].isCheckedForSeller = true;
+        sellerPaymentReleaseMileStone = mileStoneDetails[mileStoneId].milestone;
+
+        if (mileStoneId == 3) {
+            ORDER_STUTES = OrderStutes.CLOSED;
+        }
+
+        emit SellerPaymentReleseDetail(
+            payAmount,
+            royaltyAmount,
+            mileStoneDetails[mileStoneId].amount,
+            mileStoneDetails[mileStoneId].milestone,
+            _token_address
+        );
     }
 
-    function raiseDispute() public onlyAdmin {
-        InstallmentMileStone buyerPaymentStutes = mileStoneContrect.getInstallMentPaymentMileStone();
-        SellerPaymentMileStoneStutes sellerPaymentStutes = mileStoneContrect.getSellerPaymentStutes();
+    function createMileStone(
+        MilestoneParms memory _orderConfirmExportCoa,
+        MilestoneParms memory _logisticsPickupVerify,
+        MilestoneParms memory _customsClearance,
+        MilestoneParms memory _deliveryConfirmImportCoa
+    ) public onlyAdmin onlyOwner {
+        require(
+            ORDER_STUTES == OrderStutes.OPEN,
+            "Unable to prosess due to mismatch of Order Stutes"
+        );
+        require(
+            ORDER_TYPE != OrderType.ESCROW,
+            "you can't set any milestone into full pay contrect"
+        );
+        require(
+            MILESTONE_SET_STUTES == MileStoneSetStutes.MileStoneNotSet,
+            "milestone has been alrady set you can't modify it"
+        );
+        require(
+            _orderConfirmExportCoa.amountPr > 0 &&
+                _logisticsPickupVerify.amountPr > 0 &&
+                _customsClearance.amountPr > 0 &&
+                _deliveryConfirmImportCoa.amountPr > 0,
+            "percantage amount should be greter then zero"
+        );
+        require(
+            _orderConfirmExportCoa.amountPr +
+                _logisticsPickupVerify.amountPr +
+                _customsClearance.amountPr +
+                _deliveryConfirmImportCoa.amountPr ==
+                100,
+            "Wronge dividation of percentage"
+        );
+        require(
+            _orderConfirmExportCoa.startTime > block.timestamp &&
+                _logisticsPickupVerify.startTime > block.timestamp &&
+                _customsClearance.startTime > block.timestamp &&
+                _deliveryConfirmImportCoa.startTime > block.timestamp &&
+                _orderConfirmExportCoa.endTime > block.timestamp &&
+                _logisticsPickupVerify.endTime > block.timestamp &&
+                _customsClearance.endTime > block.timestamp &&
+                _deliveryConfirmImportCoa.endTime > block.timestamp,
+            "Invalid time line"
+        );
+        require(
+            _orderConfirmExportCoa.endTime > _orderConfirmExportCoa.startTime &&
+                _logisticsPickupVerify.endTime >
+                _logisticsPickupVerify.startTime &&
+                _customsClearance.endTime > _customsClearance.startTime &&
+                _deliveryConfirmImportCoa.endTime >
+                _deliveryConfirmImportCoa.startTime,
+            "every milestones end time should be greter then start start endTime"
+        );
 
-        ORDER_STUTES = OrderStutes.DISPUTE;    
+        uint256 orderConfirmExportCoaValue = (ORDER_VALUE *
+            _orderConfirmExportCoa.amountPr) * 100;
+        uint256 logisticsPickupVerifyValue = (ORDER_VALUE *
+            _logisticsPickupVerify.amountPr) * 100;
+        uint256 customsClearanceValue = (ORDER_VALUE *
+            _customsClearance.amountPr) * 100;
+        uint256 deliveryConfirmImportCoaValue = (ORDER_VALUE *
+            _deliveryConfirmImportCoa.amountPr) * 100;
 
-        emit DisputeRised(block.timestamp , buyerPaymentStutes , sellerPaymentStutes);
+        mileStoneDetails[0] = MileStoneDetails(
+            MileStone.ORDER_CONFIRM_EXPORT_COA,
+            orderConfirmExportCoaValue,
+            _orderConfirmExportCoa.amountPr,
+            _orderConfirmExportCoa.startTime,
+            _orderConfirmExportCoa.endTime,
+            false,
+            false,
+            false,
+            false
+        );
+        mileStoneDetails[1] = MileStoneDetails(
+            MileStone.LOGISTICS_PICKUP_VERIFY,
+            logisticsPickupVerifyValue,
+            _logisticsPickupVerify.amountPr,
+            _logisticsPickupVerify.startTime,
+            _logisticsPickupVerify.endTime,
+            false,
+            false,
+            false,
+            false
+        );
+        mileStoneDetails[2] = MileStoneDetails(
+            MileStone.CUSTOMS_CLEARANCE,
+            customsClearanceValue,
+            _customsClearance.amountPr,
+            _customsClearance.startTime,
+            _customsClearance.endTime,
+            false,
+            false,
+            false,
+            false
+        );
+        mileStoneDetails[3] = MileStoneDetails(
+            MileStone.DELIVERY_CONFIRM_IMPORT_COA,
+            deliveryConfirmImportCoaValue,
+            _deliveryConfirmImportCoa.amountPr,
+            _deliveryConfirmImportCoa.startTime,
+            _deliveryConfirmImportCoa.endTime,
+            false,
+            false,
+            false,
+            false
+        );
+
+        MILESTONE_SET_STUTES = MileStoneSetStutes.MileStoneSet;
+
+        emit MileStoneCreated(
+            mileStoneDetails[0],
+            mileStoneDetails[1],
+            mileStoneDetails[2],
+            mileStoneDetails[3]
+        );
     }
 
-    function resolveDispute() public onlyAdmin {
-        ORDER_STUTES = OrderStutes.OPEN;
-        
-        emit DisputeResolved(block.timestamp);
+    function negotiateLastMileStone(
+        uint256 _amount
+    ) public onlyAdmin onlyOwner {
+        require(ORDER_STUTES != OrderStutes.CLOSED, "Order is Closed");
+        require(
+            ORDER_TYPE == OrderType.SCHEDULED,
+            "Order is Full pay no milestone needed"     
+        );
+        require(
+            MILESTONE_SET_STUTES == MileStoneSetStutes.MileStoneSet,
+            "milestone is not seted"
+        );
+
+        // ❓ Should we allow milestone amounts to be 0?
+        // In cases where both parties agree to skip the milestone,
+        // a 0 amount might be valid.
+
+        mileStoneDetails[3].amount = _amount;
     }
 
-        
+    // function raiseDispute() public {
 
-    function _authorizeUpgrade(address newImplementation) internal override onlyOwner {}
-} 
+    //     require(ORDER_STUTES != OrderStutes.DISPUTE , "unable to raiseDispute");
+
+    //     // ❓ can user raise dispute after close of order if no then we need to prevaent user from access this function while orderStutes is CLOSE
+
+    //     stutesBeforeDispute = ORDER_STUTES;
+
+    //     emit DisputeRised(
+    //         msg.sender,
+    //         block.timestamp,
+    //         buyerInstallmentMileStone,
+    //         sellerPaymentReleaseMileStone
+    //     );
+    // }
+
+    function _authorizeUpgrade(
+        address newImplementation
+    ) internal override onlyOwner {}
+
+    function getBuyerMileStone() public view onlyAdmin returns (MileStone) {
+        return buyerInstallmentMileStone;
+    }
+
+    function getSellerPaymentRelease() public view returns (MileStone) {
+        return sellerPaymentReleaseMileStone;
+    }
+
+    // function withDrawAmount() public onlyAdmin onlyOwner {
+    //     require(ORDER_STUTES == OrderStutes.CLOSED , "Order is opend");
+
+    // }
+}
