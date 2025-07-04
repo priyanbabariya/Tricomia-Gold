@@ -10,7 +10,7 @@ enum SellerPaymentMileStoneStutes {
 }
 
 enum InstallmentMileStone {
-    FUll_PAYMENT,
+    FULL_PAYMENT,
     ORDER_CONFIRM_EXPORT_COA,
     LOGISTICS_PICKUP_VERIFY,
     CUSTOMS_CLEARANCE,

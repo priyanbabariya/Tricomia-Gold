@@ -25,14 +25,14 @@ contract Milestone {
         if(_orderType == OrderType.SCHEDULED) {
             installmentMileStoneStutes = InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA;
         }else if(_orderType == OrderType.ESCROW) {
-            installmentMileStoneStutes = InstallmentMileStone.FUll_PAYMENT;
+            installmentMileStoneStutes = InstallmentMileStone.FULL_PAYMENT;
         }
 
         emit ChangeMilStoneStutes(installmentMileStoneStutes);
     }   
 
     function changeMilStoneStutesOfInstallMent(InstallmentMileStone _stutes) public {
-        require(_stutes != InstallmentMileStone.FUll_PAYMENT || installmentMileStoneStutes == InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && _stutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA || installmentMileStoneStutes == InstallmentMileStone.CUSTOMS_CLEARANCE && installmentMileStoneStutes != InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && installmentMileStoneStutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA || installmentMileStoneStutes == InstallmentMileStone.DELIVERY_CONFIRM_IMPORT_COA && _stutes !=  InstallmentMileStone.CUSTOMS_CLEARANCE && _stutes != InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && _stutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA  , "Invalid Milestone" );
+        require(_stutes != InstallmentMileStone.FULL_PAYMENT || installmentMileStoneStutes == InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && _stutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA || installmentMileStoneStutes == InstallmentMileStone.CUSTOMS_CLEARANCE && installmentMileStoneStutes != InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && installmentMileStoneStutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA || installmentMileStoneStutes == InstallmentMileStone.DELIVERY_CONFIRM_IMPORT_COA && _stutes !=  InstallmentMileStone.CUSTOMS_CLEARANCE && _stutes != InstallmentMileStone.LOGISTICS_PICKUP_VERIFY && _stutes != InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA  , "Invalid Milestone" );
 
         installmentMileStoneStutes = _stutes;
         emit ChangeMilStoneStutes(installmentMileStoneStutes);

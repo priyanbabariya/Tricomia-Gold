@@ -12,6 +12,7 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
 contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
+
     
     address public USDT_ADDRESS;
     address public USDC_ADDRESS;
@@ -19,13 +20,39 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     address public ADMIN_ADDDRESS;
     address public SELLER_ADDRESS;
     address public BUYER_ADDRESS;
+    uint256 public ORDER_VALUE;
+    OrderType public ORDER_TYPE;
+
+    uint8 public orderConfirmExportCoaForBuyer;
+    uint8 public logisticsPickupVerifyForBuyer;
+    uint8 public customsClearanceForBuyer;
+    uint8 public deliveryConfirmImportCoaForBuyer;
+
+    uint8 public orderConfirmExportCoaForSeller;
+    uint8 public logisticsPickupVerifyForSeller;
+    uint8 public customsClearanceForSeller;
+    uint8 public deliveryConfirmImportCoaForSeller;
 
     Milestone public mileStoneContrect;
-    OrderStutes public orderStutes;
-    OrderType public orderType;
+    OrderStutes public ORDER_STUTES;
     SellerPaymentMileStoneStutes public sellerPaymentMileStoneStutes;
 
-    function initialize(address _usdtAddress , address _usdcAddress , address _adminAddress , address _buyerAdress , address _sellerAddress) public initializer {
+
+    struct MileStoneDetails {
+        uint256 amount;
+        InstallmentMileStone milestone;
+    }
+
+    mapping(string => MileStoneDetails) public mileStoneDetails;
+
+
+    function initialize(address _usdtAddress , address _usdcAddress , address _adminAddress , address _buyerAdress , address _sellerAddress , uint256 _orderValue , OrderType _orderType) public initializer {
+        require(_usdtAddress != address(0) , "Invalid Usdt address");
+        require(_usdcAddress != address(0) , "Invalid Usdc address");
+        require(_adminAddress != address(0) , "Invalid Admin address");
+        require(_buyerAdress != address(0) , "Invalid Buyer address");
+        require(_sellerAddress != address(0) , "Invalid Seller addess");
+
         __Ownable_init(msg.sender);
         USDT_ADDRESS = _usdtAddress;
         USDC_ADDRESS = _usdcAddress;
@@ -33,8 +60,11 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         ADMIN_ADDDRESS = _adminAddress;
         BUYER_ADDRESS = _buyerAdress;
         SELLER_ADDRESS = _sellerAddress;
+        ORDER_VALUE = _orderValue;
+        ORDER_TYPE = _orderType;
+        ORDER_STUTES = OrderStutes.OPEN;
+
         mileStoneContrect  = new Milestone();
-        orderStutes = OrderStutes.OPEN;
     }
 
     event PaymentDetail(
@@ -42,7 +72,8 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         InstallmentMileStone mileStoneStutes,
         uint256 payAmount,
         uint256 royaltyAmount,
-        uint256 totalAmount
+        uint256 totalAmount,
+        address tokenAddress
     );
 
     event SellerPaymentReleseDetail(
@@ -53,10 +84,13 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     );
 
     event DisputeRised(
-        address raisedBy,
         uint256 time,
         InstallmentMileStone buyerPaymentStutes,
         SellerPaymentMileStoneStutes sellerPaymentStutes
+    );
+
+    event DisputeResolved(
+        uint256 time
     );
 
     event Amount (
@@ -80,39 +114,31 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
     }
 
 
-    function sendMoney(uint256 _amount) public payable {
-        ( int64 responseCode , uint256 allowanceAmount) =  IHederaTokenService(USDC_ADDRESS).allowance(USDC_ADDRESS, msg.sender , address(this));
-        require(allowanceAmount > 1 , "unsuisunt approvel");
-        console.log("allowance amount = " , allowanceAmount);
-        emit Amount(allowanceAmount);
-        IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , msg.sender , address(this) , _amount);
-    }
+    function EscrowFullPay(address _token_address , uint256 _amount) public onlyBuyer {
+        require(_token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS , "Invalid token address");
+        require(_amount > 0 , "Invalid amount");
 
-    function withdraw() public {
-        IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , address(this) , msg.sender  , 100);
-    }
-
-    function EscrowFullPay(uint256 _amount) public {
         uint256 payAmount = (_amount * 985) / 1000;
         uint256 royaltyAmount = (_amount * 15) / 1000;
 
-        int response = IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , BUYER_ADDRESS , address(this) , _amount);
+        int response = IHederaTokenService(_token_address).transferFrom(_token_address , BUYER_ADDRESS , address(this) , _amount);
         require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
         
-        orderType = OrderType.ESCROW;
-        mileStoneContrect.initMilStone(orderType);
-        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.FUll_PAYMENT , payAmount , royaltyAmount , _amount);
+        mileStoneContrect.initMilStone(ORDER_TYPE);
+        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.FULL_PAYMENT , payAmount , royaltyAmount , _amount , _token_address);
     }
 
-    function EscrowScheduledPay(uint256 _amount) public {
+    function EscrowScheduledPay(address _token_address , uint256 _amount) public onlyBuyer {
+        require(_token_address == USDC_ADDRESS || _token_address == USDT_ADDRESS , "Invalid token address");
+        require(_amount > 0 , "Invalid amount");
+        
         uint256 payAmount = (_amount * 985) / 1000;
         uint256 royaltyAmount = (_amount * 15) / 1000;
 
-        int response = IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , BUYER_ADDRESS , address(this) , _amount);
+        int response = IHederaTokenService(_token_address).transferFrom(_token_address , BUYER_ADDRESS , address(this) , _amount);
         require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
-        orderType = OrderType.SCHEDULED;
-        mileStoneContrect.initMilStone(orderType);
-        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA , payAmount , royaltyAmount  , _amount);
+        mileStoneContrect.initMilStone(ORDER_TYPE);
+        emit PaymentDetail(OrderType.ESCROW , InstallmentMileStone.ORDER_CONFIRM_EXPORT_COA , payAmount , royaltyAmount  , _amount , _token_address);
 
     }
 
@@ -123,7 +149,7 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         int response = IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , BUYER_ADDRESS , address(this) , _amount);
         require(response == HederaResponseCodes.SUCCESS , "transtion failed please try again");
         mileStoneContrect.changeMilStoneStutesOfInstallMent(_stutes);
-        emit PaymentDetail(orderType , _stutes, payAmount , royaltyAmount , _amount);
+        // emit PaymentDetail(orderType , _stutes, payAmount , royaltyAmount , _amount );
     }
 
     function relesePayToSeller(SellerPaymentMileStoneStutes _stutes , uint256 _amount) public onlyAdmin {
@@ -136,14 +162,34 @@ contract Escrow is  Initializable, UUPSUpgradeable, OwnableUpgradeable {
         emit SellerPaymentReleseDetail(payAmount , royaltyAmount , _amount , _stutes);
     }
 
-    function raiseDispute() public {
+    function createMileStoneForBuyerInstallment(uint8 _orderConfirmExportCoa , uint8 _logisticsPickupVerify , uint8 _customsClearance , uint8 _deliveryConfirmImportCoa) public onlyAdmin {
+        require(_orderConfirmExportCoa > 0 , "order_Confirm_Export_Coa milestone value can't be 0");
+        require(_logisticsPickupVerify > 0 , "logistics_Pickup_Verify milestone value can't be 0");
+        require(_customsClearance > 0 , "customs_Clearance milestone value can't be 0");
+        require(_deliveryConfirmImportCoa > 0 , "delivery_Confirm_Import_Coa milestone value can't be 0");
+
+        // buyerInstallmentMileStone["ORDER_CONFIRM_EXPORT_COA"] = _orderConfirmExportCoa;
+        // buyerInstallmentMileStone["LOGISTICS_PICKUP_VERIFY"] = _logisticsPickupVerify;
+        // buyerInstallmentMileStone["CUSTOMS_CLEARANCE"] = _customsClearance;
+        // buyerInstallmentMileStone["DELIVERY_CONFIRM_IMPORT_COA"] = _deliveryConfirmImportCoa;
+    }
+
+    function raiseDispute() public onlyAdmin {
         InstallmentMileStone buyerPaymentStutes = mileStoneContrect.getInstallMentPaymentMileStone();
         SellerPaymentMileStoneStutes sellerPaymentStutes = mileStoneContrect.getSellerPaymentStutes();
 
-        orderStutes = OrderStutes.DISPUTE;    
+        ORDER_STUTES = OrderStutes.DISPUTE;    
 
-        emit DisputeRised(msg.sender , block.timestamp , buyerPaymentStutes , sellerPaymentStutes);
+        emit DisputeRised(block.timestamp , buyerPaymentStutes , sellerPaymentStutes);
     }
+
+    function resolveDispute() public onlyAdmin {
+        ORDER_STUTES = OrderStutes.OPEN;
+        
+        emit DisputeResolved(block.timestamp);
+    }
+
+        
 
     function _authorizeUpgrade(address newImplementation) internal override onlyOwner {}
 } 
