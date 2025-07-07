@@ -4,12 +4,13 @@ pragma solidity ^0.8.28;
 // Uncomment this line to use console.log
 import "hardhat/console.sol";
 import "./HederaTokenService.sol";
-import "./IHederaTokenService.sol";
+// import "./IHederaTokenService.sol";
 import "./MilestoneContrect.sol";
 import "./Enum.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     address public USDT_ADDRESS;
@@ -21,6 +22,7 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     uint256 public ORDER_VALUE;
     OrderType public ORDER_TYPE;
     MileStoneSetStutes public MILESTONE_SET_STUTES;
+
 
     MilestoneContrect public mileStoneContrect;
     OrderStutes public ORDER_STUTES;
@@ -64,6 +66,13 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         require(_adminAddress != address(0), "Invalid Admin address");
         require(_buyerAdress != address(0), "Invalid Buyer address");
         require(_sellerAddress != address(0), "Invalid Seller addess");
+        require(_orderValue != 0 , "order value can not be 0");
+        // ❓ is there any need to set max limite of order value;
+
+        // @noitec Overflow problem in _order_value (there is need to set max value of order because unit256 can handle a large number but erc20 transfer is not able to handle that much of big number witch can cause a bug); i suggest that we should 
+
+        // @ as we use usdc and usdt witch is 6 decimal number for that 1e17 (100 trillion usdc / usdt) will be a safe number
+
 
         __Ownable_init(msg.sender);
         USDT_ADDRESS = _usdtAddress;
@@ -75,6 +84,7 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         ORDER_VALUE = _orderValue;
         ORDER_TYPE = _orderType;
         ORDER_STUTES = OrderStutes.OPEN;
+        MILESTONE_SET_STUTES = MileStoneSetStutes.MileStoneNotSet;
 
         mileStoneContrect = new MilestoneContrect();
     }
@@ -114,6 +124,11 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         MileStoneDetails deliveryConfirmImportCoa
     );
 
+    event MileStoneNegotiate(
+        uint256 amount,
+        uint256 time
+    );
+
     modifier onlyAdmin() {
         require(
             msg.sender == ADMIN_ADDDRESS,
@@ -138,7 +153,7 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         _;
     }
 
-    function EscrowFullPay(address _token_address) public onlyBuyer {
+    function escrowFullPay(address _token_address) public onlyBuyer {
         require(
             ORDER_STUTES == OrderStutes.OPEN,
             "Unable to prosess due to mismatch of Order Stutes"
@@ -152,15 +167,10 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 payAmount = (ORDER_VALUE * 985) / 1000;
         uint256 royaltyAmount = (ORDER_VALUE * 15) / 1000;
 
-        int response = IHederaTokenService(_token_address).transferFrom(
-            _token_address,
-            BUYER_ADDRESS,
-            address(this),
-            ORDER_VALUE
-        );
+       bool isSecuess = IERC20(_token_address).transferFrom(msg.sender , address(this) , ORDER_VALUE);
 
         require(
-            response == HederaResponseCodes.SUCCESS,
+            isSecuess,
             "transtion failed please try again"
         );
 
@@ -213,18 +223,12 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         }
 
         uint256 payAmount = (mileStoneDetails[mileStoneId].amount * 985) / 1000;
-        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) /
-            1000;
+        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) / 1000;
 
-        int response = IHederaTokenService(_token_address).transferFrom(
-            _token_address,
-            BUYER_ADDRESS,
-            address(this),
-            mileStoneDetails[mileStoneId].amount
-        );
+        bool isSecuess = IERC20(_token_address).transferFrom(msg.sender , address(this) , mileStoneDetails[mileStoneId].amount);
 
         require(
-            response == HederaResponseCodes.SUCCESS,
+            isSecuess,
             "transtion failed please try again"
         );
 
@@ -282,15 +286,11 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) /
             1000;
 
-        int response = IHederaTokenService(_token_address).transferFrom(
-            _token_address,
-            address(this),
-            SELLER_ADDRESS,
-            payAmount
-        );
+        bool isSecuess = IERC20(_token_address).transferFrom(address(this) , msg.sender , payAmount);
+
 
         require(
-            response == HederaResponseCodes.SUCCESS,
+            isSecuess,
             "transtion failed please try again"
         );
 
@@ -446,6 +446,8 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         // a 0 amount might be valid.
 
         mileStoneDetails[3].amount = _amount;
+
+        emit MileStoneNegotiate(_amount , block.timestamp);
     }
 
     // function raiseDispute() public {
@@ -476,8 +478,33 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         return sellerPaymentReleaseMileStone;
     }
 
-    // function withDrawAmount() public onlyAdmin onlyOwner {
-    //     require(ORDER_STUTES == OrderStutes.CLOSED , "Order is opend");
+    // function withDrawRoyaltyAmount() public onlyAdmin onlyOwner {
+    //     require(ORDER_STUTES == OrderStutes.CLOSED && ORDER_STUTES != OrderStutes.REFUND_BUYER , "unable to withdraw royalty");
+    //     require(ORDER_STUTES != OrderStutes.ROYALTY_WITHDRAWED , "Royalty has been already withdrawed");
+
+    //     // ❓ is there any need to check royalty amount hear
+
+        
+
+    //     // IHederaTokenService(USDC_ADDRESS).transferFrom(USDC_ADDRESS , address(this), OWNER_ADDRESS , );
+
+    //     // require();
 
     // }
+
+
+    // this code is writen for testing pupose 
+
+    struct ReturnValue {
+        MileStone buyerInstallmentMileStone;
+        MileStone sellerPaymentReleaseMileStone;
+        OrderStutes orderStures;
+        OrderType orderType;
+        MileStoneSetStutes mileStonSetStutes;
+        OrderStutes stutesBeforeDispute;
+    }
+
+    function returnValue() public returns(ReturnValue memory) {
+        return ReturnValue(buyerInstallmentMileStone , sellerPaymentReleaseMileStone, ORDER_STUTES, ORDER_TYPE ,  MILESTONE_SET_STUTES  , stutesBeforeDispute);
+    }
 }

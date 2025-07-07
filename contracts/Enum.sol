@@ -14,7 +14,9 @@ enum OrderStutes {
     OPEN,
     CLOSED_FOR_BUYER,
     CLOSED,
-    DISPUTE
+    DISPUTE,
+    ROYALTY_WITHDRAWED,
+    REFUND_BUYER
 }
 
 enum MileStoneSetStutes {
