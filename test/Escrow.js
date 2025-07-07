@@ -57,9 +57,9 @@ describe("Escrow", function () {
   }, 10000);
 
   it("shold tarnsfer Token", async () => {
-    await myToken.connect(buyer).mintToken();
+    await myToken.connect(buyer).mintToken(ethers.parseEther("100"));
     await myToken.connect(buyer).approve(escrow.target , 100);
-    await escrow.connect(buyer).EscrowFullPay(myToken.target);
+    await escrow.connect(buyer).escrowFullPay(myToken.target);
 
     console.log(await myToken.balanceOf(escrow.target));
   }, 10000);

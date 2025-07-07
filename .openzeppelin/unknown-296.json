@@ -275,6 +275,11 @@
       "address": "0x3Dd3F462e6aCCDCbE80605A2ad4B3b2FAE1a21Ea",
       "txHash": "0x79b3cee7deb245de1be323bd09dd710e7e79c445d9176eac79dbc4779f83c13e",
       "kind": "uups"
+    },
+    {
+      "address": "0xE53256C4dc3015b78696b6858c790707645f1301",
+      "txHash": "0x0522cc16d0182ab0ad6078690e45f7e59e1208295bcfa4c4cd8102482500a6fa",
+      "kind": "uups"
     }
   ],
   "impls": {
@@ -3217,6 +3222,324 @@
               {
                 "label": "milestone",
                 "type": "t_enum(MileStone)1517",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "amount",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "1"
+              },
+              {
+                "label": "amountPr",
+                "type": "t_uint8",
+                "offset": 0,
+                "slot": "2"
+              },
+              {
+                "label": "startTime",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "3"
+              },
+              {
+                "label": "endTime",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "4"
+              },
+              {
+                "label": "completedFromBuyerSide",
+                "type": "t_bool",
+                "offset": 0,
+                "slot": "5"
+              },
+              {
+                "label": "completedFromSellerSide",
+                "type": "t_bool",
+                "offset": 1,
+                "slot": "5"
+              },
+              {
+                "label": "isCheckedForBuyer",
+                "type": "t_bool",
+                "offset": 2,
+                "slot": "5"
+              },
+              {
+                "label": "isCheckedForSeller",
+                "type": "t_bool",
+                "offset": 3,
+                "slot": "5"
+              }
+            ],
+            "numberOfBytes": "192"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {
+          "erc7201:openzeppelin.storage.Ownable": [
+            {
+              "contract": "OwnableUpgradeable",
+              "label": "_owner",
+              "type": "t_address",
+              "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:24",
+              "offset": 0,
+              "slot": "0"
+            }
+          ],
+          "erc7201:openzeppelin.storage.Initializable": [
+            {
+              "contract": "Initializable",
+              "label": "_initialized",
+              "type": "t_uint64",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:69",
+              "offset": 0,
+              "slot": "0"
+            },
+            {
+              "contract": "Initializable",
+              "label": "_initializing",
+              "type": "t_bool",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:73",
+              "offset": 8,
+              "slot": "0"
+            }
+          ]
+        }
+      }
+    },
+    "e5a5aba8844cbd2a4cb54d71436d54740d59d21b2ecff06084ad5e15b998b597": {
+      "address": "0x54892A4cc4055312EF051AA42c5CBd495D33306A",
+      "txHash": "0xa92f3fcaf6b98e66d4e74215567094707e8594817f4be49d2905aa1016d06269",
+      "layout": {
+        "solcVersion": "0.8.28",
+        "storage": [
+          {
+            "label": "USDT_ADDRESS",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:16"
+          },
+          {
+            "label": "USDC_ADDRESS",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:17"
+          },
+          {
+            "label": "OWNER_ADDRESS",
+            "offset": 0,
+            "slot": "2",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:18"
+          },
+          {
+            "label": "ADMIN_ADDDRESS",
+            "offset": 0,
+            "slot": "3",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:19"
+          },
+          {
+            "label": "SELLER_ADDRESS",
+            "offset": 0,
+            "slot": "4",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:20"
+          },
+          {
+            "label": "BUYER_ADDRESS",
+            "offset": 0,
+            "slot": "5",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:21"
+          },
+          {
+            "label": "ORDER_VALUE",
+            "offset": 0,
+            "slot": "6",
+            "type": "t_uint256",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:22"
+          },
+          {
+            "label": "ORDER_TYPE",
+            "offset": 0,
+            "slot": "7",
+            "type": "t_enum(OrderType)2736",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:23"
+          },
+          {
+            "label": "MILESTONE_SET_STUTES",
+            "offset": 1,
+            "slot": "7",
+            "type": "t_enum(MileStoneSetStutes)2733",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:24"
+          },
+          {
+            "label": "mileStoneContrect",
+            "offset": 2,
+            "slot": "7",
+            "type": "t_contract(MilestoneContrect)8105",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:27"
+          },
+          {
+            "label": "ORDER_STUTES",
+            "offset": 22,
+            "slot": "7",
+            "type": "t_enum(OrderStutes)2730",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:28"
+          },
+          {
+            "label": "sellerPaymentReleaseMileStone",
+            "offset": 23,
+            "slot": "7",
+            "type": "t_enum(MileStone)2723",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:30"
+          },
+          {
+            "label": "buyerInstallmentMileStone",
+            "offset": 24,
+            "slot": "7",
+            "type": "t_enum(MileStone)2723",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:31"
+          },
+          {
+            "label": "stutesBeforeDispute",
+            "offset": 25,
+            "slot": "7",
+            "type": "t_enum(OrderStutes)2730",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:33"
+          },
+          {
+            "label": "mileStoneDetails",
+            "offset": 0,
+            "slot": "8",
+            "type": "t_mapping(t_uint8,t_struct(MileStoneDetails)2807_storage)",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:53"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_struct(InitializableStorage)73_storage": {
+            "label": "struct Initializable.InitializableStorage",
+            "members": [
+              {
+                "label": "_initialized",
+                "type": "t_uint64",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "_initializing",
+                "type": "t_bool",
+                "offset": 8,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(OwnableStorage)13_storage": {
+            "label": "struct OwnableUpgradeable.OwnableStorage",
+            "members": [
+              {
+                "label": "_owner",
+                "type": "t_address",
+                "offset": 0,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_uint64": {
+            "label": "uint64",
+            "numberOfBytes": "8"
+          },
+          "t_contract(MilestoneContrect)8105": {
+            "label": "contract MilestoneContrect",
+            "numberOfBytes": "20"
+          },
+          "t_enum(MileStone)2723": {
+            "label": "enum MileStone",
+            "members": [
+              "FULL_PAYMENT",
+              "ORDER_CONFIRM_EXPORT_COA",
+              "LOGISTICS_PICKUP_VERIFY",
+              "CUSTOMS_CLEARANCE",
+              "DELIVERY_CONFIRM_IMPORT_COA"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_enum(MileStoneSetStutes)2733": {
+            "label": "enum MileStoneSetStutes",
+            "members": [
+              "MileStoneSet",
+              "MileStoneNotSet"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_enum(OrderStutes)2730": {
+            "label": "enum OrderStutes",
+            "members": [
+              "OPEN",
+              "CLOSED_FOR_BUYER",
+              "CLOSED",
+              "DISPUTE",
+              "ROYALTY_WITHDRAWED",
+              "REFUND_BUYER"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_enum(OrderType)2736": {
+            "label": "enum OrderType",
+            "members": [
+              "ESCROW",
+              "SCHEDULED"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_mapping(t_uint8,t_struct(MileStoneDetails)2807_storage)": {
+            "label": "mapping(uint8 => struct Escrow.MileStoneDetails)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(MileStoneDetails)2807_storage": {
+            "label": "struct Escrow.MileStoneDetails",
+            "members": [
+              {
+                "label": "milestone",
+                "type": "t_enum(MileStone)2723",
                 "offset": 0,
                 "slot": "0"
               },
