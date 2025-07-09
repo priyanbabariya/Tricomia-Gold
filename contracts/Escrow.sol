@@ -24,14 +24,13 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     uint256 public ORDER_VALUE;
     OrderType public ORDER_TYPE;
     uint public buyerDiscountValue;
+    bool public isInitedEscrow = false;
 
     MilestoneContrect public mileStoneContrect;
     OrderStutes public ORDER_STUTES;
 
     MileStone public sellerPaymentReleaseMileStone;
     MileStone public buyerInstallmentMileStone;
-
-    OrderStutes public stutesBeforeDispute;
 
     struct MileStoneDetails {
         MileStone milestone;
@@ -66,12 +65,6 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         require(_sellerAddress != address(0), "Invalid Seller addess");
         require(_orderValue != 0, "order value can not be 0");
 
-        // ❓ is there any need to set max limite of order value;
-
-        // @noitec Overflow problem in _order_value (there is need to set max value of order because unit256 can handle a large number but erc20 transfer is not able to handle that much of big number witch can cause a bug); i suggest that we should
-
-        // @ as we use usdc and usdt witch is 6 decimal number for that 1e17 (100 trillion usdc / usdt) will be a safe number
-
         __Ownable_init(msg.sender);
         TOKEN_ADDRESS = _tokenAddress;
         OWNER_ADDRESS = msg.sender;
@@ -83,8 +76,6 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         ORDER_TYPE = _orderType;
         ORDER_STUTES = OrderStutes.OPEN;
 
-        console.log(_orderValue);
-
         createMileStone(
             _orderConfirmExportCoa,
             _logisticsPickupVerify,
@@ -92,7 +83,7 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             _deliveryConfirmImportCoa
         );
 
-        mileStoneContrect = new MilestoneContrect();
+        // mileStoneContrect = new MilestoneContrect();
     }
 
     event PaymentDetail(
@@ -178,20 +169,32 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         _;
     }
 
+    function initPaymentForEscrow() public onlyAdminOwner {
+        require(ORDER_TYPE == OrderType.ESCROW, "Order type is not Escrow");
+        require(
+            ORDER_STUTES == OrderStutes.OPEN,
+            "unable to call due to order stutes mismatch"
+        );
+        require(isInitedEscrow == false , "payment alrady inited");
+
+        isInitedEscrow = true;
+    }
+
     function escrowFullPay() public onlyBuyer {
         require(
             ORDER_STUTES == OrderStutes.OPEN,
             "Unable to prosess due to mismatch of Order Stutes"
         );
         require(ORDER_TYPE == OrderType.ESCROW, "payment method is not escrow");
+        require(isInitedEscrow == true , "pyment is not inited");
 
-        uint256 payAmount = (ORDER_VALUE * 985) / 1000;
         uint256 royaltyAmount = (ORDER_VALUE * 15) / 1000;
+        uint256 payAmount = ORDER_VALUE + royaltyAmount;
 
         bool isSecuess = IERC20(TOKEN_ADDRESS).transferFrom(
             msg.sender,
             address(this),
-            ORDER_VALUE
+            payAmount
         );
 
         require(isSecuess, "transtion failed please try again");
@@ -209,7 +212,9 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         );
     }
 
-    function initInstallment(uint8 _mileStoneId) public onlyAdminOwner {
+    function initInstallmentForSchdeule(
+        uint8 _mileStoneId
+    ) public onlyAdminOwner {
         require(
             ORDER_STUTES == OrderStutes.OPEN,
             "Unable to prosess due to mismatch of Order Stutes"
@@ -231,7 +236,10 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
                 "privios installment is not fullfiled"
             );
         } else {
-            require(!mileStoneDetails[_mileStoneId].isInited, "Ivalid address");
+            require(
+                !mileStoneDetails[_mileStoneId].isInited,
+                "Invalid MileStone Id"
+            );
         }
 
         mileStoneDetails[_mileStoneId].isInited = true;
@@ -265,14 +273,15 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             );
         }
 
-        uint256 payAmount = (mileStoneDetails[mileStoneId].amount * 985) / 1000;
         uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount * 15) /
             1000;
+        uint256 payAmount = mileStoneDetails[mileStoneId].amount +
+            royaltyAmount;
 
         bool isSecuess = IERC20(TOKEN_ADDRESS).transferFrom(
             msg.sender,
             address(this),
-            mileStoneDetails[mileStoneId].amount
+            payAmount
         );
 
         require(isSecuess, "transtion failed please try again");
@@ -309,7 +318,10 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
                 "Unable to relase pay buyer did't pay installment as now"
             );
         } else {
-            require(ORDER_STUTES == OrderStutes.CLOSED_FOR_BUYER , "Unable to relase pay buyer did't pay as now");
+            require(
+                ORDER_STUTES == OrderStutes.CLOSED_FOR_BUYER,
+                "Unable to relase pay buyer did't pay as now"
+            );
         }
 
         if (mileStoneId != 0) {
@@ -416,7 +428,6 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         uint256 deliveryConfirmImportCoaValue = (ORDER_VALUE *
             _deliveryConfirmImportCoa) / 100;
 
-
         mileStoneDetails[0] = MileStoneDetails(
             MileStone.ORDER_CONFIRM_EXPORT_COA,
             orderConfirmExportCoaValue,
@@ -465,19 +476,22 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             "Order is Closed"
         );
         require(
-            ORDER_TYPE == OrderType.SCHEDULED,
-            "Order is Full pay no milestone needed"
-        );
-        require(
-            mileStoneDetails[3].isCheckedForSeller,
-            "unable to refund the money has been transfered to seller"
+            !mileStoneDetails[3].isCheckedForSeller,
+            "unable to negotiate the money has been transfered to seller"
         );
 
-        require(_amount <= mileStoneDetails[3].amount);
+        require(
+            _amount < mileStoneDetails[3].amount,
+            "negotiate amout should be less then installment amount"
+        );
 
         // check also for escrow
 
-        if (mileStoneDetails[3].isCheckedForBuyer || ORDER_TYPE == OrderType.ESCROW && ORDER_STUTES == OrderStutes.CLOSED_FOR_BUYER) {
+        if (
+            mileStoneDetails[3].isCheckedForBuyer ||
+            (ORDER_TYPE == OrderType.ESCROW &&
+                ORDER_STUTES == OrderStutes.CLOSED_FOR_BUYER)
+        ) {
             buyerDiscountValue = mileStoneDetails[3].amount - _amount;
         }
 
@@ -486,21 +500,14 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         emit MileStoneNegotiate(_amount, block.timestamp);
     }
 
-    // function raiseDispute() public {
-
-    //     require(ORDER_STUTES != OrderStutes.DISPUTE , "unable to raiseDispute");
-
-    //     // ❓ can user raise dispute after close of order if no then we need to prevaent user from access this function while orderStutes is CLOSE
-
-    //     stutesBeforeDispute = ORDER_STUTES;
-
-    //     emit DisputeRised(
-    //         msg.sender,
-    //         block.timestamp,
-    //         buyerInstallmentMileStone,
-    //         sellerPaymentReleaseMileStone
-    //     );
-    // }
+    function raiseDispute() public {
+        emit DisputeRised(
+            msg.sender,
+            block.timestamp,
+            buyerInstallmentMileStone,
+            sellerPaymentReleaseMileStone
+        );
+    }
 
     function _authorizeUpgrade(
         address newImplementation
@@ -516,7 +523,7 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         return sellerPaymentReleaseMileStone;
     }
 
-    function cancleOrder() public onlyBuyer {
+    function cancleOrder() public onlyAdmin {
         require(
             ORDER_STUTES != OrderStutes.CLOSED,
             "Order is closed you you can't cancle order now"
@@ -548,18 +555,23 @@ contract Escrow is Initializable, UUPSUpgradeable, OwnableUpgradeable {
         MileStone sellerPaymentReleaseMileStone;
         OrderStutes orderStures;
         OrderType orderType;
-        OrderStutes stutesBeforeDispute;
+        MileStoneDetails mileStoneDetails1;
+        MileStoneDetails mileStoneDetails2;
+        MileStoneDetails mileStoneDetails3;
+        MileStoneDetails mileStoneDetails4;
     }
 
-    function returnValue() public returns (ReturnValue memory) {
+    function returnValue() public view returns (ReturnValue memory) {
         return
             ReturnValue(
                 buyerInstallmentMileStone,
                 sellerPaymentReleaseMileStone,
                 ORDER_STUTES,
                 ORDER_TYPE,
-                stutesBeforeDispute
+                mileStoneDetails[0],
+                mileStoneDetails[1],
+                mileStoneDetails[2],
+                mileStoneDetails[3]
             );
     }
 }
-
