@@ -1,13 +1,12 @@
-// SPDX-License-Identifier: MIT
-
 pragma solidity ^0.8.28;
 
 enum MileStone {
-    FULL_PAYMENT,
+    NONE,
     ORDER_CONFIRM_EXPORT_COA,
     LOGISTICS_PICKUP_VERIFY,
     CUSTOMS_CLEARANCE,
-    DELIVERY_CONFIRM_IMPORT_COA
+    DELIVERY_CONFIRM_IMPORT_COA,
+    FULL_PAYMENT
 }
 
 enum OrderStutes {
