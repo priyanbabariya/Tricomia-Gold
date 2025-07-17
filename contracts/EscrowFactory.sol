@@ -29,7 +29,8 @@ contract EscrowFactory is
     // Event emitted when a new proxy is deployed
     event ProxyDeployed(
         address indexed proxyAddress,
-        address indexed logicAddress
+        address indexed logicAddress,
+        bytes orderId
     );
 
     /**
@@ -62,7 +63,7 @@ contract EscrowFactory is
      * @param _data The initialization data for the proxy.
      * @return The address of the deployed proxy.
      */
-    function deployProxy(bytes memory _data)
+    function deployProxy(bytes memory _data, bytes calldata orderId)
         external
         onlyRole(DEPLOYER_ROLE)
         returns (address)
@@ -75,7 +76,7 @@ contract EscrowFactory is
         deployedEscrows.push(proxyAddress);
 
         // Emit an event with the proxy and logic addresses
-        emit ProxyDeployed(proxyAddress, logic);
+        emit ProxyDeployed(proxyAddress, logic, orderId);
 
         return proxyAddress;
     }
