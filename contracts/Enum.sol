@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 pragma solidity ^0.8.28;
 
 enum MileStone {
@@ -9,7 +11,7 @@ enum MileStone {
     FULL_PAYMENT
 }
 
-enum OrderStutes {
+enum OrderStatus {
     OPEN,
     CLOSED_FOR_BUYER,
     CLOSED,

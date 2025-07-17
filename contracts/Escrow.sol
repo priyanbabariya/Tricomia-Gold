@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: UNLICENSED
+// SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
 import "./MilestoneContract.sol";
@@ -54,7 +54,7 @@ contract Escrow is
         MileStone milestone;
         uint256 amount;
         uint8 amountPr;
-        bool isInited;
+        bool isInitiated;
         bool isCheckedForBuyer;
         bool isCheckedForSeller;
     }
@@ -262,7 +262,7 @@ contract Escrow is
                     milestone: MileStone(i),
                     amount: amounts[i],
                     amountPr: percentages[i],
-                    isInited: false,
+                    isInitiated: false,
                     isCheckedForBuyer: false,
                     isCheckedForSeller: false
                 })
@@ -338,8 +338,8 @@ contract Escrow is
 
         if (_mileStoneId != 0) {
             require(
-                !mileStoneDetails[_mileStoneId].isInited &&
-                    mileStoneDetails[_mileStoneId - 1].isInited,
+                !mileStoneDetails[_mileStoneId].isInitiated &&
+                    mileStoneDetails[_mileStoneId - 1].isInitiated,
                 "Invalid sequence"
             );
             require(
@@ -348,12 +348,12 @@ contract Escrow is
             );
         } else {
             require(
-                !mileStoneDetails[_mileStoneId].isInited,
+                !mileStoneDetails[_mileStoneId].isInitiated,
                 "Already initialized"
             );
         }
 
-        mileStoneDetails[_mileStoneId].isInited = true;
+        mileStoneDetails[_mileStoneId].isInitiated = true;
         emit MilestoneInitialized(msg.sender, _mileStoneId, true);
     }
 
@@ -368,7 +368,7 @@ contract Escrow is
         require(mileStoneId < totalMilestones, "Invalid Milestone ID");
         require(ORDER_STATUS == OrderStatus.OPEN, "Order status mismatch");
         require(
-            mileStoneDetails[mileStoneId].isInited,
+            mileStoneDetails[mileStoneId].isInitiated,
             "Payment not initialized"
         );
 
