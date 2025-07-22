@@ -39,9 +39,11 @@ contract Escrow is
     bool public withdrawPaused;
     uint256 public disputeEndTime;
     uint256 public fullPaymentAmount;
-    uint256 public contratcId;
+    uint256 public recurringAmount;
+    string public contratcId;
     bool public fullPaymentDeposited;
     bool public milestonesInitialized;
+    bool public isFirst;
 
     // Mappings
     mapping(string => bool) public buyerApprovals;
@@ -91,8 +93,9 @@ contract Escrow is
         address _royaltyReceiver,
         uint8 _orderType,
         uint256 totalNumberOfMilestones,
+        uint256 _recurringAmount,
         EscrowEnums.OrderMode _orderMode,
-        uint256 _contractId
+        string memory _contractId
     ) external initializer {
         // Initialize parent contracts
         __AccessControl_init();
@@ -124,20 +127,21 @@ contract Escrow is
         // Set order details
         orderType = EscrowEnums.OrderType(_orderType);
         orderMode = _orderMode;
-        contratcId = _contractId ;
+        contratcId = _contractId;
         orderStatus = EscrowEnums.OrderStatus.OPEN;
         _maxMilestones = totalNumberOfMilestones;
+        recurringAmount = _recurringAmount;
         milestonesInitialized = false;
+        isFirst = false;
     }
 
     /**
      * @dev Initialize milestones after contract deployment
      * @param milestonesData Array of initial milestone data
      */
-    function initializeMilestones(MilestoneData[] calldata milestonesData)
-        external
-        onlyRole(ADMIN_ROLE)
-    {
+    function createMilestones(
+        MilestoneData[] calldata milestonesData
+    ) external onlyRole(ADMIN_ROLE) {
         require(!milestonesInitialized, "Milestones already initialized");
         require(milestonesData.length > 0, "No milestones provided");
         require(milestonesData.length <= _maxMilestones, "Too many milestones");
@@ -153,12 +157,9 @@ contract Escrow is
     /**
      * @dev Deposit funds for a specific milestone (INSTALLMENT mode)
      */
-    function payForMilestone(string calldata id)
-        external
-        onlyRole(BUYER_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
+    function payForMilestone(
+        string calldata id
+    ) external onlyRole(BUYER_ROLE) nonReentrant whenNotPaused {
         require(milestonesInitialized, "Milestones not initialized");
         require(
             orderType == EscrowEnums.OrderType.INSTALLMENT,
@@ -168,13 +169,43 @@ contract Escrow is
         MilestoneData memory m = _getMilestone(id);
         require(m.status == EscrowEnums.MilestoneStatus.INIT, "Invalid status");
 
-        uint256 amount = m.totalAmount;
-        require(
-            paymentToken.transferFrom(msg.sender, address(this), amount),
-            "Transfer failed"
-        );
+        uint256 amount;
 
-        _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
+        if (!isFirst) {
+
+            if(orderMode == EscrowEnums.OrderMode.RECURRING){
+                amount = m.totalAmount + recurringAmount;
+            } else { 
+                amount = m.totalAmount;
+            }
+
+            require(
+                paymentToken.transferFrom(msg.sender, address(this), amount),
+                "Transfer failed"
+            );
+
+
+            require(
+                paymentToken.transfer(seller, m.sellerAmount),
+                "Seller transfer failed"
+            );
+
+            require(
+                paymentToken.transfer(royaltyReceiver, m.royaltyAmount),
+                "Royalty transfer failed"
+            );
+
+            _updateStatus(id, EscrowEnums.MilestoneStatus.RELEASED);
+        } else {
+            uint256 amount = m.totalAmount;
+            require(
+                paymentToken.transferFrom(msg.sender, address(this), amount),
+                "Transfer failed"
+            );
+
+            _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
+        }
+
         buyerApprovals[id] = true;
         emit FundsDeposited(id, amount);
     }
@@ -182,12 +213,9 @@ contract Escrow is
     /**
      * @dev Make full payment for entire order (FULL_PAYMENT mode)
      */
-    function makeFullPayment()
-        external
-        onlyRole(BUYER_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
+    function makeFullPayment(
+        string memory firstMilestoneId
+    ) external onlyRole(BUYER_ROLE) nonReentrant whenNotPaused {
         require(milestonesInitialized, "Milestones not initialized");
         require(
             orderType == EscrowEnums.OrderType.FULL_PAYMENT,
@@ -196,11 +224,30 @@ contract Escrow is
         require(!fullPaymentDeposited, "Payment already made");
 
         uint256 totalRequired = _calculateTotalRequired();
+
+        if(orderMode == EscrowEnums.OrderMode.RECURRING) {
+            totalRequired = totalRequired + recurringAmount;
+        }
+        
         require(totalRequired > 0, "No payment required");
         require(
             paymentToken.transferFrom(msg.sender, address(this), totalRequired),
             "Transfer failed"
         );
+
+        MilestoneData memory m = _getMilestone(firstMilestoneId);
+
+        require(
+            paymentToken.transfer(seller, m.sellerAmount),
+            "Seller transfer failed"
+        );
+
+        require(
+            paymentToken.transfer(royaltyReceiver, m.royaltyAmount),
+            "Royalty transfer failed"
+        );
+
+        _updateStatus(firstMilestoneId, EscrowEnums.MilestoneStatus.RELEASED);
 
         fullPaymentAmount = totalRequired;
         fullPaymentDeposited = true;
@@ -211,17 +258,26 @@ contract Escrow is
     /**
      * @dev Release payment for completed milestone
      */
-    function releasePayment(string calldata id)
-        external
-        onlyRole(ADMIN_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
+    function releasePayment(
+        string calldata id
+    ) external onlyRole(ADMIN_ROLE) nonReentrant whenNotPaused {
         require(milestonesInitialized, "Milestones not initialized");
         require(!withdrawPaused, "Withdrawals paused");
 
         MilestoneData memory m = _getMilestone(id);
-        require(m.status == EscrowEnums.MilestoneStatus.FUNDED, "Not funded");
+
+        if (orderType == EscrowEnums.OrderType.INSTALLMENT) {
+            require(
+                m.status == EscrowEnums.MilestoneStatus.FUNDED,
+                "Not funded"
+            );
+        } else {
+            require(
+                orderStatus == EscrowEnums.OrderStatus.CLOSED_FOR_BUYER,
+                "Not funded"
+            );
+        }
+
         require(
             buyerApprovals[id] || fullPaymentDeposited,
             "Payment not approved"
@@ -273,11 +329,10 @@ contract Escrow is
     /**
      * @dev Resolve dispute and distribute funds
      */
-    function resolveDispute(bool buyerFavored, uint256 refundAmount)
-        external
-        onlyRole(ADMIN_ROLE)
-        nonReentrant
-    {
+    function resolveDispute(
+        bool buyerFavored,
+        uint256 refundAmount
+    ) external onlyRole(ADMIN_ROLE) nonReentrant {
         require(block.timestamp < disputeEndTime, "Dispute period ended");
         require(
             refundAmount > 0 &&
@@ -318,12 +373,10 @@ contract Escrow is
     /**
      * @dev Adjust milestone amount (decrease only)
      */
-    function adjustLastMilestone(string calldata id, uint256 newAmount)
-        external
-        onlyRole(ADMIN_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
+    function adjustLastMilestone(
+        string calldata id,
+        uint256 newAmount
+    ) external onlyRole(ADMIN_ROLE) nonReentrant whenNotPaused {
         require(!_allMilestonesCompleted(), "All milestones completed");
 
         MilestoneData memory m = _getMilestone(id);
@@ -349,11 +402,9 @@ contract Escrow is
 
     // ============== VIEW FUNCTIONS ==============
 
-    function getMilestone(string calldata id)
-        external
-        view
-        returns (MilestoneData memory)
-    {
+    function getMilestone(
+        string calldata id
+    ) external view returns (MilestoneData memory) {
         return _getMilestone(id);
     }
 
@@ -379,18 +430,20 @@ contract Escrow is
 
     // ============== INTERNAL FUNCTIONS ==============
 
-    function _createInitialMilestones(MilestoneData[] memory milestonesData)
-        internal
-    {
+    function _createInitialMilestones(
+        MilestoneData[] memory milestonesData
+    ) internal {
         for (uint256 i = 0; i < milestonesData.length; i++) {
             MilestoneData memory m = milestonesData[i];
             require(m.totalAmount > 0 && m.sellerAmount > 0, "Invalid amounts");
             _createMilestone(
                 m.id,
                 m.name,
+                m.orderAmount,
                 m.totalAmount,
                 m.sellerAmount,
-                m.royaltyAmount
+                m.royaltyAmount,
+                m.discountAmount
             );
         }
     }
@@ -420,14 +473,12 @@ contract Escrow is
                 buyerApprovals[milestones[i].id] &&
                 !milestoneCompleted[milestones[i].id]
             ) {
-                refund += milestones[i].totalAmount;
+                refund += milestones[i].sellerAmount;
             }
         }
     }
 
-    function _authorizeUpgrade(address)
-        internal
-        override
-        onlyRole(DEFAULT_ADMIN_ROLE)
-    {}
+    function _authorizeUpgrade(
+        address
+    ) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 }

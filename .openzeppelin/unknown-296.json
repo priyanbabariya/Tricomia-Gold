@@ -280,6 +280,16 @@
       "address": "0xE53256C4dc3015b78696b6858c790707645f1301",
       "txHash": "0x0522cc16d0182ab0ad6078690e45f7e59e1208295bcfa4c4cd8102482500a6fa",
       "kind": "uups"
+    },
+    {
+      "address": "0x4e405B4439232D3106F56bA673899BCBde11b175",
+      "txHash": "0x18aeaff853c5535221cfd4f7a915057388d2712506a51dfaf42673f603b6d178",
+      "kind": "uups"
+    },
+    {
+      "address": "0xDC70343BBF628c86C659b863cA657A6E69619c19",
+      "txHash": "0x6407cab61eb8e7f9a11fd6451271fd37b3409528e9c28667af08170bf6d87874",
+      "kind": "uups"
     }
   ],
   "impls": {
@@ -3610,6 +3620,516 @@
               "label": "_owner",
               "type": "t_address",
               "src": "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol:24",
+              "offset": 0,
+              "slot": "0"
+            }
+          ],
+          "erc7201:openzeppelin.storage.Initializable": [
+            {
+              "contract": "Initializable",
+              "label": "_initialized",
+              "type": "t_uint64",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:69",
+              "offset": 0,
+              "slot": "0"
+            },
+            {
+              "contract": "Initializable",
+              "label": "_initializing",
+              "type": "t_bool",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:73",
+              "offset": 8,
+              "slot": "0"
+            }
+          ]
+        }
+      }
+    },
+    "58e1ad068f8b22a4350ae05c2db7f5cd91faf310b6d70d6393503756009b2cd8": {
+      "address": "0x25c36Bd7d1562543295B9aE064b28639cD98AEa0",
+      "txHash": "0xb766b8a413e4c9f526557a5aedfde211871c0ba613d543d7a20ee19b867f385d",
+      "layout": {
+        "solcVersion": "0.8.28",
+        "storage": [
+          {
+            "label": "TOKEN_ADDRESS",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:32"
+          },
+          {
+            "label": "buyerAddress",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:33"
+          },
+          {
+            "label": "sellerAddress",
+            "offset": 0,
+            "slot": "2",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:34"
+          },
+          {
+            "label": "royaltyReceiverAddress",
+            "offset": 0,
+            "slot": "3",
+            "type": "t_address",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:35"
+          },
+          {
+            "label": "ROYALTY_PERCENTAGE",
+            "offset": 0,
+            "slot": "4",
+            "type": "t_uint256",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:36"
+          },
+          {
+            "label": "SELLER_PERCENTAGE",
+            "offset": 0,
+            "slot": "5",
+            "type": "t_uint256",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:37"
+          },
+          {
+            "label": "isTokenAssociated",
+            "offset": 0,
+            "slot": "6",
+            "type": "t_bool",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:38"
+          },
+          {
+            "label": "isInitiatedEscrow",
+            "offset": 1,
+            "slot": "6",
+            "type": "t_bool",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:39"
+          },
+          {
+            "label": "withdrawPaused",
+            "offset": 2,
+            "slot": "6",
+            "type": "t_bool",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:40"
+          },
+          {
+            "label": "totalMilestones",
+            "offset": 3,
+            "slot": "6",
+            "type": "t_uint8",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:41"
+          },
+          {
+            "label": "ORDER_VALUE",
+            "offset": 0,
+            "slot": "7",
+            "type": "t_uint256",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:44"
+          },
+          {
+            "label": "ORDER_TYPE",
+            "offset": 0,
+            "slot": "8",
+            "type": "t_enum(OrderType)2902",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:45"
+          },
+          {
+            "label": "ORDER_STATUS",
+            "offset": 1,
+            "slot": "8",
+            "type": "t_enum(OrderStatus)2899",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:46"
+          },
+          {
+            "label": "buyerDiscountValue",
+            "offset": 0,
+            "slot": "9",
+            "type": "t_uint256",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:49"
+          },
+          {
+            "label": "buyerInstallmentMileStone",
+            "offset": 0,
+            "slot": "10",
+            "type": "t_enum(MileStone)2894",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:50"
+          },
+          {
+            "label": "sellerPaymentReleaseMileStone",
+            "offset": 1,
+            "slot": "10",
+            "type": "t_enum(MileStone)2894",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:51"
+          },
+          {
+            "label": "mileStoneDetails",
+            "offset": 0,
+            "slot": "11",
+            "type": "t_array(t_struct(MileStoneDetails)2998_storage)dyn_storage",
+            "contract": "Escrow",
+            "src": "contracts/Escrow.sol:62"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)26_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(AccessControlStorage)36_storage": {
+            "label": "struct AccessControlUpgradeable.AccessControlStorage",
+            "members": [
+              {
+                "label": "_roles",
+                "type": "t_mapping(t_bytes32,t_struct(RoleData)26_storage)",
+                "offset": 0,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(InitializableStorage)147_storage": {
+            "label": "struct Initializable.InitializableStorage",
+            "members": [
+              {
+                "label": "_initialized",
+                "type": "t_uint64",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "_initializing",
+                "type": "t_bool",
+                "offset": 8,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(PausableStorage)298_storage": {
+            "label": "struct PausableUpgradeable.PausableStorage",
+            "members": [
+              {
+                "label": "_paused",
+                "type": "t_bool",
+                "offset": 0,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(ReentrancyGuardStorage)362_storage": {
+            "label": "struct ReentrancyGuardUpgradeable.ReentrancyGuardStorage",
+            "members": [
+              {
+                "label": "_status",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(RoleData)26_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "hasRole",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint256": {
+            "label": "uint256",
+            "numberOfBytes": "32"
+          },
+          "t_uint64": {
+            "label": "uint64",
+            "numberOfBytes": "8"
+          },
+          "t_array(t_struct(MileStoneDetails)2998_storage)dyn_storage": {
+            "label": "struct Escrow.MileStoneDetails[]",
+            "numberOfBytes": "32"
+          },
+          "t_enum(MileStone)2894": {
+            "label": "enum MileStone",
+            "members": [
+              "NONE",
+              "ORDER_CONFIRM_EXPORT_COA",
+              "LOGISTICS_PICKUP_VERIFY",
+              "CUSTOMS_CLEARANCE",
+              "DELIVERY_CONFIRM_IMPORT_COA",
+              "FULL_PAYMENT"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_enum(OrderStatus)2899": {
+            "label": "enum OrderStatus",
+            "members": [
+              "OPEN",
+              "CLOSED_FOR_BUYER",
+              "CLOSED",
+              "REFUND_BUYER"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_enum(OrderType)2902": {
+            "label": "enum OrderType",
+            "members": [
+              "ESCROW",
+              "SCHEDULED"
+            ],
+            "numberOfBytes": "1"
+          },
+          "t_struct(MileStoneDetails)2998_storage": {
+            "label": "struct Escrow.MileStoneDetails",
+            "members": [
+              {
+                "label": "milestone",
+                "type": "t_enum(MileStone)2894",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "amount",
+                "type": "t_uint256",
+                "offset": 0,
+                "slot": "1"
+              },
+              {
+                "label": "amountPr",
+                "type": "t_uint8",
+                "offset": 0,
+                "slot": "2"
+              },
+              {
+                "label": "isInitiated",
+                "type": "t_bool",
+                "offset": 1,
+                "slot": "2"
+              },
+              {
+                "label": "isCheckedForBuyer",
+                "type": "t_bool",
+                "offset": 2,
+                "slot": "2"
+              },
+              {
+                "label": "isCheckedForSeller",
+                "type": "t_bool",
+                "offset": 3,
+                "slot": "2"
+              }
+            ],
+            "numberOfBytes": "96"
+          },
+          "t_uint8": {
+            "label": "uint8",
+            "numberOfBytes": "1"
+          }
+        },
+        "namespaces": {
+          "erc7201:openzeppelin.storage.Pausable": [
+            {
+              "contract": "PausableUpgradeable",
+              "label": "_paused",
+              "type": "t_bool",
+              "src": "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol:21",
+              "offset": 0,
+              "slot": "0"
+            }
+          ],
+          "erc7201:openzeppelin.storage.ReentrancyGuard": [
+            {
+              "contract": "ReentrancyGuardUpgradeable",
+              "label": "_status",
+              "type": "t_uint256",
+              "src": "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol:43",
+              "offset": 0,
+              "slot": "0"
+            }
+          ],
+          "erc7201:openzeppelin.storage.AccessControl": [
+            {
+              "contract": "AccessControlUpgradeable",
+              "label": "_roles",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)26_storage)",
+              "src": "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:62",
+              "offset": 0,
+              "slot": "0"
+            }
+          ],
+          "erc7201:openzeppelin.storage.Initializable": [
+            {
+              "contract": "Initializable",
+              "label": "_initialized",
+              "type": "t_uint64",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:69",
+              "offset": 0,
+              "slot": "0"
+            },
+            {
+              "contract": "Initializable",
+              "label": "_initializing",
+              "type": "t_bool",
+              "src": "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol:73",
+              "offset": 8,
+              "slot": "0"
+            }
+          ]
+        }
+      }
+    },
+    "0c3c76ca59364a2f86650db5b638335f22318994647c679fab7d819503ea4fae": {
+      "address": "0x31d65D309ec8f6bb6E8D5C74ad443Dba423f9391",
+      "txHash": "0xb4048ce9d009d1aab3fca452c112a2504123ddc3dcc6ceefb834c9d3dc16803b",
+      "layout": {
+        "solcVersion": "0.8.28",
+        "storage": [
+          {
+            "label": "logic",
+            "offset": 0,
+            "slot": "0",
+            "type": "t_address",
+            "contract": "EscrowFactory",
+            "src": "contracts/EscrowFactory.sol:24"
+          },
+          {
+            "label": "deployedEscrows",
+            "offset": 0,
+            "slot": "1",
+            "type": "t_array(t_address)dyn_storage",
+            "contract": "EscrowFactory",
+            "src": "contracts/EscrowFactory.sol:27"
+          }
+        ],
+        "types": {
+          "t_address": {
+            "label": "address",
+            "numberOfBytes": "20"
+          },
+          "t_bool": {
+            "label": "bool",
+            "numberOfBytes": "1"
+          },
+          "t_bytes32": {
+            "label": "bytes32",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_address,t_bool)": {
+            "label": "mapping(address => bool)",
+            "numberOfBytes": "32"
+          },
+          "t_mapping(t_bytes32,t_struct(RoleData)26_storage)": {
+            "label": "mapping(bytes32 => struct AccessControlUpgradeable.RoleData)",
+            "numberOfBytes": "32"
+          },
+          "t_struct(AccessControlStorage)36_storage": {
+            "label": "struct AccessControlUpgradeable.AccessControlStorage",
+            "members": [
+              {
+                "label": "_roles",
+                "type": "t_mapping(t_bytes32,t_struct(RoleData)26_storage)",
+                "offset": 0,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(InitializableStorage)147_storage": {
+            "label": "struct Initializable.InitializableStorage",
+            "members": [
+              {
+                "label": "_initialized",
+                "type": "t_uint64",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "_initializing",
+                "type": "t_bool",
+                "offset": 8,
+                "slot": "0"
+              }
+            ],
+            "numberOfBytes": "32"
+          },
+          "t_struct(RoleData)26_storage": {
+            "label": "struct AccessControlUpgradeable.RoleData",
+            "members": [
+              {
+                "label": "hasRole",
+                "type": "t_mapping(t_address,t_bool)",
+                "offset": 0,
+                "slot": "0"
+              },
+              {
+                "label": "adminRole",
+                "type": "t_bytes32",
+                "offset": 0,
+                "slot": "1"
+              }
+            ],
+            "numberOfBytes": "64"
+          },
+          "t_uint64": {
+            "label": "uint64",
+            "numberOfBytes": "8"
+          },
+          "t_array(t_address)dyn_storage": {
+            "label": "address[]",
+            "numberOfBytes": "32"
+          }
+        },
+        "namespaces": {
+          "erc7201:openzeppelin.storage.AccessControl": [
+            {
+              "contract": "AccessControlUpgradeable",
+              "label": "_roles",
+              "type": "t_mapping(t_bytes32,t_struct(RoleData)26_storage)",
+              "src": "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol:62",
               "offset": 0,
               "slot": "0"
             }

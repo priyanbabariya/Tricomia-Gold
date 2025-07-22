@@ -25,25 +25,30 @@ contract MilestoneInternal is MilestoneStorage {
     /**
      * @dev Internal function to create a new milestone
      */
-function _createMilestone(
+    function _createMilestone(
         string memory id,
         string memory name,
+        uint256 orderAmount,
         uint256 totalAmount,
         uint256 sellerAmount,
-        uint256 royaltyAmount
+        uint256 royaltyAmount,
+        uint256 discountAmount
     ) internal virtual {
         require(bytes(id).length > 0, "Empty ID");
         require(bytes(name).length > 0, "Empty name");
         require(_milestoneIndex[id] == 0, "Duplicate ID");
-        require(sellerAmount + royaltyAmount == totalAmount, "Amounts mismatch");
+        uint256 buyerRoyalty = royaltyAmount / 2;
+        require(orderAmount + buyerRoyalty - discountAmount == totalAmount, "Amounts mismatch");
         require(_milestones.length < _maxMilestones, "Max milestones reached"); // New check
 
         _milestones.push(MilestoneData({
             id: id,
             name: name,
+            orderAmount: orderAmount,
             totalAmount: totalAmount,
             sellerAmount: sellerAmount,
             royaltyAmount: royaltyAmount,
+            discountAmount: discountAmount,
             status: EscrowEnums.MilestoneStatus.INIT,
             fundsReleased: false
         }));

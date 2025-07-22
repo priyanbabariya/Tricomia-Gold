@@ -9,6 +9,7 @@ contract MilestoneStorage {
     struct MilestoneData {
         string id;
         string name;
+        uint256 orderAmount;
         uint256 totalAmount;
         uint256 sellerAmount;
         uint256 royaltyAmount;
