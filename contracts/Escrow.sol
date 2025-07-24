@@ -1,657 +1,336 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import "./MilestoneContract.sol";
-import "./Enum.sol";
+import "./EscrowEnums.sol";
+import "./Milestone.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
-import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-contract Escrow is
+/**
+ * @title Advanced Escrow Contract
+ * @dev Handles both installment and full payments with integrated royalty amounts
+ */
+contract Escrow is 
     Initializable,
     UUPSUpgradeable,
     AccessControlUpgradeable,
     ReentrancyGuardUpgradeable,
-    PausableUpgradeable
+    PausableUpgradeable 
 {
+    using EscrowEnums for *;
+
     // Roles
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
     bytes32 public constant BUYER_ROLE = keccak256("BUYER_ROLE");
     bytes32 public constant SELLER_ROLE = keccak256("SELLER_ROLE");
-    bytes32 public constant ROYALTY_RECEIVER_ROLE =
-        keccak256("ROYALTY_RECEIVER_ROLE");
+    bytes32 public constant ROYALTY_ROLE = keccak256("ROYALTY_ROLE");
 
-    // Constants
-    uint256 public constant PERCENTAGE_BASE = 1000; // Basis points (1000 = 100%)
-    uint256 public constant MAX_ROYALTY = 100; // 10% maximum royalty (100 basis points)
-
-    // State variables
-    address public TOKEN_ADDRESS;
-    address public buyerAddress;
-    address public sellerAddress;
-    address public royaltyReceiverAddress;
-    uint256 public ROYALTY_PERCENTAGE;
-    uint256 public SELLER_PERCENTAGE;
-    bool public isTokenAssociated;
-    bool public isInitiatedEscrow;
+    // Contract State
+    IERC20 public paymentToken;
+    Milestone public milestoneContract;
+    address public royaltyReceiver;
+    address public buyer;
+    address public seller;
+    uint256 public orderValue;
+    EscrowEnums.OrderStatus public orderStatus;
+    EscrowEnums.OrderType public orderType;
+    
+    // Operational Controls
     bool public withdrawPaused;
-    uint8 public totalMilestones;
-
-    // Order details
-    uint256 public ORDER_VALUE;
-    OrderType public ORDER_TYPE;
-    OrderStatus public ORDER_STATUS;
-
-    // Milestones
-    uint256 public buyerDiscountValue;
-    MileStone public buyerInstallmentMileStone;
-    MileStone public sellerPaymentReleaseMileStone;
-
-    struct MileStoneDetails {
-        MileStone milestone;
-        uint256 amount;
-        uint8 amountPr;
-        bool isInitiated;
-        bool isCheckedForBuyer;
-        bool isCheckedForSeller;
-    }
-
-    MileStoneDetails[] public mileStoneDetails;
+    uint256 public disputeEndTime;
+    
+    // Tracking
+    mapping(string => bool) public buyerApprovals;
+    mapping(string => bool) public sellerApprovals;
+    mapping(string => bool) public milestoneCompleted;
+    uint256 public fullPaymentAmount;
+    bool public fullPaymentDeposited;
 
     // Events
-    event EscrowInitialized(
-        address indexed initializer,
-        address adminAddress,
-        address buyerAddress,
-        address sellerAddress,
-        address royaltyReceiver,
-        uint256 royaltyPercentage,
-        uint256 orderValue,
-        OrderType orderType,
-        uint8 totalMilestones
-    );
-    event TokenAssociated(address indexed token, bool isAssociated);
-    event PaymentInitialized(
-        address indexed initializer,
-        OrderType orderType,
-        bool isInitialized
-    );
-    event FullPaymentCompleted(
-        address indexed buyer,
-        uint256 payAmount,
-        uint256 royaltyAmount,
-        uint256 orderValue,
-        MileStone milestone
-    );
-    event MilestoneInitialized(
-        address indexed admin,
-        uint8 milestoneId,
-        bool isInitialized
-    );
-    event ScheduledPaymentCompleted(
-        address indexed buyer,
-        uint8 milestoneId,
-        uint256 payAmount,
-        uint256 royaltyAmount,
-        uint256 milestoneAmount,
-        MileStone milestone
-    );
-    event PaymentReleased(
-        address indexed admin,
-        uint8 milestoneId,
-        uint256 payAmount,
-        uint256 royaltyAmount,
-        uint256 milestoneAmount,
-        MileStone milestone
-    );
-    event MilestoneNegotiated(
-        address indexed admin,
-        uint256 newAmount,
-        uint256 discountValue,
-        uint256 timestamp
-    );
-    event DisputeRaised(
-        address indexed disputeRaiser,
-        uint256 time,
-        MileStone buyerPaymentStatus,
-        MileStone sellerPaymentStatus
-    );
-    event OrderCancelled(
-        address indexed admin,
-        uint256 refundAmount,
-        address refundReceiver,
-        uint256 time
-    );
-    event RoyaltyWithdrawn(
-        address indexed royaltyReceiver,
-        uint256 amount,
-        uint256 time
-    );
-    event BuyerDiscountApplied(
-        address indexed buyer,
-        uint256 amount,
-        uint256 time
-    );
-    event RoyaltyPercentageUpdated(
-        address indexed admin,
-        uint256 oldPercentage,
-        uint256 newPercentage
-    );
-    event BulkMilestonesCreated(
-        address indexed admin,
-        uint8[] milestoneIds,
-        uint256[] amounts,
-        uint8[] percentages
-    );
-    event WithdrawPaused(address indexed admin, bool isPaused);
+    event FundsDeposited(string indexed id, uint256 amount);
+    event PaymentReleased(string indexed id, uint256 sellerAmount, uint256 royaltyAmount);
+    event OrderCancelled(address indexed initiator, uint256 refundAmount);
+    event DisputeRaised(address indexed party, uint256 duration);
+    event DisputeResolved(address indexed resolver, bool buyerFavored);
+    event WithdrawPaused(bool paused);
+    event FullPaymentMade(address indexed buyer, uint256 amount);
+    event MilestoneAdjusted(string indexed id, uint256 newAmount, uint256 refundAmount);
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
         _disableInitializers();
     }
 
+    /**
+     * @dev Initialize the escrow contract
+     * @param _paymentToken ERC20 token address
+     * @param _admin Admin address
+     * @param _buyer Buyer address
+     * @param _seller Seller address
+     * @param _royaltyReceiver Royalty recipient
+     * @param _orderValue Total order value
+     * @param _orderType Order type (INSTALLMENT or FULL_PAYMENT)
+     * @param _milestoneContract Milestone contract address
+     */
     function initialize(
-        address _tokenAddress,
-        address _defaultAdminAddress,
-        address _adminAddress,
-        address _buyerAddress,
-        address _sellerAddress,
+        address _paymentToken,
+        address _admin,
+        address _buyer,
+        address _seller,
         address _royaltyReceiver,
         uint256 _orderValue,
-        OrderType _orderType,
-        uint256 _royaltyPercentage,
-        uint8 _totalMilestones
-    ) public initializer {
-        require(_tokenAddress != address(0), "Zero address: token");
-        require(
-            _defaultAdminAddress != address(0),
-            "Zero address: default admin"
-        );
-        require(_adminAddress != address(0), "Zero address: admin");
-        require(_buyerAddress != address(0), "Zero address: buyer");
-        require(_sellerAddress != address(0), "Zero address: seller");
-        require(_royaltyReceiver != address(0), "Zero address: royalty");
-        require(_orderValue > 0, "Order value must be > 0");
-        require(_royaltyPercentage <= MAX_ROYALTY, "Royalty too high");
-        require(_totalMilestones > 0, "Must have milestones");
-
+        EscrowEnums.OrderType _orderType,
+        address _milestoneContract
+    ) external initializer {
         __AccessControl_init();
         __ReentrancyGuard_init();
         __UUPSUpgradeable_init();
         __Pausable_init();
 
-        _grantRole(DEFAULT_ADMIN_ROLE, _defaultAdminAddress);
-        _grantRole(ADMIN_ROLE, _adminAddress);
-        _grantRole(BUYER_ROLE, _buyerAddress);
-        _grantRole(SELLER_ROLE, _sellerAddress);
-        _grantRole(ROYALTY_RECEIVER_ROLE, _royaltyReceiver);
+        _grantRole(DEFAULT_ADMIN_ROLE, _admin);
+        _grantRole(ADMIN_ROLE, _admin);
+        _grantRole(BUYER_ROLE, _buyer);
+        _grantRole(SELLER_ROLE, _seller);
+        _grantRole(ROYALTY_ROLE, _royaltyReceiver);
 
-        // Store addresses
-        buyerAddress = _buyerAddress;
-        sellerAddress = _sellerAddress;
-        royaltyReceiverAddress = _royaltyReceiver;
-        TOKEN_ADDRESS = _tokenAddress;
-
-        ROYALTY_PERCENTAGE = _royaltyPercentage;
-        SELLER_PERCENTAGE = PERCENTAGE_BASE - _royaltyPercentage;
-        ORDER_VALUE = _orderValue;
-        ORDER_TYPE = _orderType;
-        ORDER_STATUS = OrderStatus.OPEN;
-        withdrawPaused = false;
-        totalMilestones = _totalMilestones;
-        isTokenAssociated = false;
-        isInitiatedEscrow = false;
-
-        emit EscrowInitialized(
-            msg.sender,
-            _adminAddress,
-            _buyerAddress,
-            _sellerAddress,
-            _royaltyReceiver,
-            _royaltyPercentage,
-            _orderValue,
-            _orderType,
-            _totalMilestones
-        );
+        paymentToken = IERC20(_paymentToken);
+        royaltyReceiver = _royaltyReceiver;
+        buyer = _buyer;
+        seller = _seller;
+        orderValue = _orderValue;
+        orderType = _orderType;
+        orderStatus = EscrowEnums.OrderStatus.OPEN;
+        milestoneContract = Milestone(_milestoneContract);
     }
 
-    function associateToken(address token) external onlyRole(ADMIN_ROLE) {
-        require(token != address(0), "Invalid token address");
-        require(!isTokenAssociated, "Token already associated");
-
-        TOKEN_ADDRESS = token;
-        isTokenAssociated = true;
-
-        emit TokenAssociated(token, true);
-    }
-
-    function initPaymentForEscrow() external onlyRole(ADMIN_ROLE) {
-        require(ORDER_TYPE == OrderType.ESCROW, "Order type mismatch");
-        require(ORDER_STATUS == OrderStatus.OPEN, "Order status mismatch");
-        require(!isInitiatedEscrow, "Payment already initialized");
-
-        isInitiatedEscrow = true;
-        emit PaymentInitialized(msg.sender, ORDER_TYPE, true);
-    }
-
-    function bulkCreateMilestones(
-        uint8[] calldata milestoneIds,
-        uint256[] calldata amounts,
-        uint8[] calldata percentages
-    ) external onlyRole(ADMIN_ROLE) {
+    /**
+     * @dev Deposit funds for a specific milestone (INSTALLMENT mode only)
+     * @param id Milestone ID to fund
+     */
+    function payForMilestone(string memory id) external onlyRole(BUYER_ROLE) nonReentrant whenNotPaused {
+        require(orderType == EscrowEnums.OrderType.INSTALLMENT, "Only for installment orders");
+        Milestone.MilestoneData memory m = milestoneContract.getMilestone(id);
+        
+        require(m.status == EscrowEnums.MilestoneStatus.INIT, "Invalid status");
         require(
-            milestoneIds.length == totalMilestones,
-            "Milestone count mismatch"
+            paymentToken.balanceOf(msg.sender) >= m.totalAmount &&
+            paymentToken.allowance(msg.sender, address(this)) >= m.totalAmount,
+            "Insufficient funds/allowance"
         );
-        require(amounts.length == totalMilestones, "Amounts count mismatch");
+
+        require(paymentToken.transferFrom(msg.sender, address(this), m.totalAmount), "Transfer failed");
+        milestoneContract.updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
+        buyerApprovals[id] = true;
+        emit FundsDeposited(id, m.totalAmount);
+    }
+
+    /**
+     * @dev Make full payment for the entire order (FULL_PAYMENT mode only)
+     */
+    function makeFullPayment() external onlyRole(BUYER_ROLE) nonReentrant whenNotPaused {
+        require(orderType == EscrowEnums.OrderType.FULL_PAYMENT, "Only for full payment orders");
+        require(!fullPaymentDeposited, "Payment already made");
+        
+        Milestone.MilestoneData[] memory allMilestones = milestoneContract.getAllMilestones();
+        uint256 totalRequired;
+        
+        for (uint256 i = 0; i < allMilestones.length; i++) {
+            totalRequired += allMilestones[i].totalAmount;
+        }
+
         require(
-            percentages.length == totalMilestones,
-            "Percentages count mismatch"
+            paymentToken.balanceOf(msg.sender) >= totalRequired &&
+            paymentToken.allowance(msg.sender, address(this)) >= totalRequired,
+            "Insufficient funds/allowance"
         );
 
-        uint8 totalPercent;
-        for (uint256 i = 0; i < totalMilestones; i++) {
-            require(percentages[i] > 0, "Percentage must be > 0");
-            totalPercent += percentages[i];
-
-            mileStoneDetails.push(
-                MileStoneDetails({
-                    milestone: MileStone(i),
-                    amount: amounts[i],
-                    amountPr: percentages[i],
-                    isInitiated: false,
-                    isCheckedForBuyer: false,
-                    isCheckedForSeller: false
-                })
-            );
-        }
-
-        require(totalPercent == 100, "Percentages must sum to 100");
-
-        emit BulkMilestonesCreated(
-            msg.sender,
-            milestoneIds,
-            amounts,
-            percentages
-        );
+        require(paymentToken.transferFrom(msg.sender, address(this), totalRequired), "Transfer failed");
+        
+        fullPaymentAmount = totalRequired;
+        fullPaymentDeposited = true;
+        orderStatus = EscrowEnums.OrderStatus.CLOSED_FOR_BUYER;
+        
+        emit FullPaymentMade(msg.sender, totalRequired);
     }
 
-    function updateRoyaltyPercentage(uint256 newRoyaltyPercentage)
-        external
-        onlyRole(ADMIN_ROLE)
-    {
-        require(newRoyaltyPercentage <= MAX_ROYALTY, "Royalty exceeds maximum");
-        require(newRoyaltyPercentage != ROYALTY_PERCENTAGE, "Same as current");
-
-        uint256 oldRoyalty = ROYALTY_PERCENTAGE;
-        ROYALTY_PERCENTAGE = newRoyaltyPercentage;
-        SELLER_PERCENTAGE = PERCENTAGE_BASE - newRoyaltyPercentage;
-
-        emit RoyaltyPercentageUpdated(
-            msg.sender,
-            oldRoyalty,
-            newRoyaltyPercentage
-        );
-    }
-
-    function escrowFullPay()
-        external
-        onlyRole(BUYER_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
-        require(isTokenAssociated, "Token not associated");
-        require(ORDER_STATUS == OrderStatus.OPEN, "Order status mismatch");
-        require(ORDER_TYPE == OrderType.ESCROW, "Payment method mismatch");
-        require(isInitiatedEscrow, "Payment not initialized");
-
-        uint256 royaltyAmount = (ORDER_VALUE * ROYALTY_PERCENTAGE) /
-            PERCENTAGE_BASE;
-        uint256 payAmount = ORDER_VALUE + royaltyAmount;
-
-        IERC20 token = IERC20(TOKEN_ADDRESS);
-        bool success = token.transferFrom(msg.sender, address(this), payAmount);
-        require(success, "Token transfer failed");
-
-        ORDER_STATUS = OrderStatus.CLOSED_FOR_BUYER;
-        buyerInstallmentMileStone = MileStone.FULL_PAYMENT;
-
-        emit FullPaymentCompleted(
-            msg.sender,
-            payAmount,
-            royaltyAmount,
-            ORDER_VALUE,
-            MileStone.FULL_PAYMENT
-        );
-    }
-
-    function initInstallmentForSchedule(uint8 _mileStoneId)
-        external
-        onlyRole(ADMIN_ROLE)
-    {
-        require(ORDER_STATUS == OrderStatus.OPEN, "Order status mismatch");
-        require(_mileStoneId < totalMilestones, "Invalid Milestone ID");
-        require(ORDER_TYPE == OrderType.SCHEDULED, "Order type mismatch");
-
-        if (_mileStoneId != 0) {
-            require(
-                !mileStoneDetails[_mileStoneId].isInitiated &&
-                    mileStoneDetails[_mileStoneId - 1].isInitiated,
-                "Invalid sequence"
-            );
-            require(
-                mileStoneDetails[_mileStoneId - 1].isCheckedForBuyer,
-                "Previous not fulfilled"
-            );
-        } else {
-            require(
-                !mileStoneDetails[_mileStoneId].isInitiated,
-                "Already initialized"
-            );
-        }
-
-        mileStoneDetails[_mileStoneId].isInitiated = true;
-        emit MilestoneInitialized(msg.sender, _mileStoneId, true);
-    }
-
-    function escrowScheduledPay(uint8 mileStoneId)
-        external
-        onlyRole(BUYER_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
-        require(isTokenAssociated, "Token not associated");
-        require(ORDER_TYPE == OrderType.SCHEDULED, "Order type mismatch");
-        require(mileStoneId < totalMilestones, "Invalid Milestone ID");
-        require(ORDER_STATUS == OrderStatus.OPEN, "Order status mismatch");
-        require(
-            mileStoneDetails[mileStoneId].isInitiated,
-            "Payment not initialized"
-        );
-
-        if (mileStoneId != 0) {
-            require(
-                !mileStoneDetails[mileStoneId].isCheckedForBuyer &&
-                    mileStoneDetails[mileStoneId - 1].isCheckedForBuyer,
-                "Invalid sequence"
-            );
-        } else {
-            require(
-                !mileStoneDetails[mileStoneId].isCheckedForBuyer,
-                "Already paid"
-            );
-        }
-
-        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount *
-            ROYALTY_PERCENTAGE) / PERCENTAGE_BASE;
-        uint256 payAmount = mileStoneDetails[mileStoneId].amount +
-            royaltyAmount;
-
-        IERC20 token = IERC20(TOKEN_ADDRESS);
-        bool success = token.transferFrom(msg.sender, address(this), payAmount);
-        require(success, "Token transfer failed");
-
-        mileStoneDetails[mileStoneId].isCheckedForBuyer = true;
-
-        if (mileStoneId == totalMilestones - 1) {
-            ORDER_STATUS = OrderStatus.CLOSED_FOR_BUYER;
-        }
-
-        buyerInstallmentMileStone = mileStoneDetails[mileStoneId].milestone;
-        emit ScheduledPaymentCompleted(
-            msg.sender,
-            mileStoneId,
-            payAmount,
-            royaltyAmount,
-            mileStoneDetails[mileStoneId].amount,
-            mileStoneDetails[mileStoneId].milestone
-        );
-    }
-
-    function releasePayToSeller(uint8 mileStoneId)
-        external
-        onlyRole(ADMIN_ROLE)
-        nonReentrant
-        whenNotPaused
-    {
+    /**
+     * @dev Release payment for a milestone
+     * @param id Milestone ID to release
+     */
+    function releasePayment(string memory id) external onlyRole(ADMIN_ROLE) nonReentrant whenNotPaused {
         require(!withdrawPaused, "Withdrawals paused");
-        require(isTokenAssociated, "Token not associated");
-        require(mileStoneId < totalMilestones, "Invalid Milestone ID");
-        require(
-            ORDER_STATUS == OrderStatus.OPEN ||
-                ORDER_STATUS == OrderStatus.CLOSED_FOR_BUYER,
-            "Order status mismatch"
-        );
+        Milestone.MilestoneData memory m = milestoneContract.getMilestone(id);
+        
+        require(m.status == EscrowEnums.MilestoneStatus.FUNDED, "Not funded");
+        require(buyerApprovals[id] || fullPaymentDeposited, "Payment not approved");
 
-        // Additional checks to prevent milestone status rollback
-        if (mileStoneId > 0) {
-            require(
-                !mileStoneDetails[mileStoneId].isCheckedForSeller,
-                "Milestone already released"
-            );
-            require(
-                mileStoneDetails[mileStoneId - 1].isCheckedForSeller,
-                "Previous milestone not released"
-            );
-
-            // Ensure we're not trying to release a milestone before its payment is done
-            if (ORDER_TYPE == OrderType.SCHEDULED) {
-                require(
-                    mileStoneDetails[mileStoneId].isCheckedForBuyer,
-                    "Buyer hasn't paid this milestone"
-                );
-            }
-        } else {
-            require(
-                !mileStoneDetails[mileStoneId].isCheckedForSeller,
-                "Milestone already released"
-            );
-
-            // For first milestone in scheduled payment, ensure it's paid
-            if (ORDER_TYPE == OrderType.SCHEDULED) {
-                require(
-                    mileStoneDetails[mileStoneId].isCheckedForBuyer,
-                    "Buyer hasn't paid first milestone"
-                );
+        require(paymentToken.transfer(seller, m.sellerAmount), "Seller transfer failed");
+        require(paymentToken.transfer(royaltyReceiver, m.royaltyAmount), "Royalty transfer failed");
+        
+        milestoneContract.updateStatus(id, EscrowEnums.MilestoneStatus.RELEASED);
+        milestoneContract.markFundsReleased(id);
+        sellerApprovals[id] = true;
+        milestoneCompleted[id] = true;
+        
+        if (_allMilestonesCompleted()) {
+            orderStatus = EscrowEnums.OrderStatus.CLOSED;
+            if (orderType == EscrowEnums.OrderType.FULL_PAYMENT) {
+                uint256 remainingBalance = paymentToken.balanceOf(address(this));
+                if (remainingBalance > 0) {
+                    require(paymentToken.transfer(buyer, remainingBalance), "Refund failed");
+                }
             }
         }
-
-        // For ESCROW type, ensure full payment is done
-        if (ORDER_TYPE == OrderType.ESCROW) {
-            require(
-                ORDER_STATUS == OrderStatus.CLOSED_FOR_BUYER,
-                "Buyer hasn't completed full payment"
-            );
-        }
-
-        uint256 payAmount = (mileStoneDetails[mileStoneId].amount *
-            SELLER_PERCENTAGE) / PERCENTAGE_BASE;
-        uint256 royaltyAmount = (mileStoneDetails[mileStoneId].amount *
-            ROYALTY_PERCENTAGE) / PERCENTAGE_BASE;
-
-        IERC20 token = IERC20(TOKEN_ADDRESS);
-        bool success = token.transfer(sellerAddress, payAmount);
-        require(success, "Transfer to seller failed");
-
-        // Mark milestone as released - this cannot be undone
-        mileStoneDetails[mileStoneId].isCheckedForSeller = true;
-        sellerPaymentReleaseMileStone = mileStoneDetails[mileStoneId].milestone;
-
-        if (mileStoneId == totalMilestones - 1) {
-            ORDER_STATUS = OrderStatus.CLOSED;
-
-            if (buyerDiscountValue > 0) {
-                success = token.transfer(buyerAddress, buyerDiscountValue);
-                require(success, "Discount transfer failed");
-                emit BuyerDiscountApplied(
-                    buyerAddress,
-                    buyerDiscountValue,
-                    block.timestamp
-                );
-            }
-
-            uint256 balance = token.balanceOf(address(this));
-            if (balance > 0) {
-                success = token.transfer(royaltyReceiverAddress, balance);
-                require(success, "Royalty transfer failed");
-                emit RoyaltyWithdrawn(
-                    royaltyReceiverAddress,
-                    balance,
-                    block.timestamp
-                );
-            }
-        }
-
-        emit PaymentReleased(
-            msg.sender,
-            mileStoneId,
-            payAmount,
-            royaltyAmount,
-            mileStoneDetails[mileStoneId].amount,
-            mileStoneDetails[mileStoneId].milestone
-        );
+        
+        emit PaymentReleased(id, m.sellerAmount, m.royaltyAmount);
     }
 
-    function negotiateLastMileStone(uint256 _amount)
-        external
-        onlyRole(ADMIN_ROLE)
-    {
-        require(
-            ORDER_STATUS == OrderStatus.OPEN ||
-                ORDER_STATUS == OrderStatus.CLOSED_FOR_BUYER,
-            "Order closed"
-        );
-        require(
-            !mileStoneDetails[totalMilestones - 1].isCheckedForSeller,
-            "Payment already sent"
-        );
-        require(
-            !mileStoneDetails[totalMilestones - 1].isCheckedForBuyer ||
-                ORDER_TYPE == OrderType.ESCROW,
-            "Milestone already paid"
-        );
-        require(
-            _amount < mileStoneDetails[totalMilestones - 1].amount,
-            "Amount too high"
-        );
-
-        if (
-            mileStoneDetails[totalMilestones - 1].isCheckedForBuyer ||
-            (ORDER_TYPE == OrderType.ESCROW &&
-                ORDER_STATUS == OrderStatus.CLOSED_FOR_BUYER)
-        ) {
-            buyerDiscountValue =
-                mileStoneDetails[totalMilestones - 1].amount -
-                _amount;
-        }
-
-        mileStoneDetails[totalMilestones - 1].amount = _amount;
-        emit MilestoneNegotiated(
-            msg.sender,
-            _amount,
-            buyerDiscountValue,
-            block.timestamp
-        );
-    }
-
-    function raiseDispute() external {
-        require(
-            hasRole(BUYER_ROLE, msg.sender) ||
-                hasRole(SELLER_ROLE, msg.sender) ||
-                hasRole(ADMIN_ROLE, msg.sender),
-            "Unauthorized"
-        );
-        emit DisputeRaised(
-            msg.sender,
-            block.timestamp,
-            buyerInstallmentMileStone,
-            sellerPaymentReleaseMileStone
-        );
-    }
-
+    /**
+     * @dev Cancel order and refund buyer
+     */
     function cancelOrder() external onlyRole(ADMIN_ROLE) nonReentrant {
-        require(ORDER_STATUS != OrderStatus.CLOSED, "Order closed");
-        require(ORDER_STATUS != OrderStatus.REFUND_BUYER, "Already cancelled");
-
-        IERC20 token = IERC20(TOKEN_ADDRESS);
-        uint256 balance = token.balanceOf(address(this));
-        require(balance > 0, "No funds");
-
-        bool success = token.transfer(buyerAddress, balance);
-        require(success, "Refund failed");
-
-        ORDER_STATUS = OrderStatus.REFUND_BUYER;
-        emit OrderCancelled(msg.sender, balance, buyerAddress, block.timestamp);
+        require(orderStatus != EscrowEnums.OrderStatus.CLOSED, "Order closed");
+        uint256 balance = paymentToken.balanceOf(address(this));
+        require(balance > 0, "No funds to refund");
+        
+        if (orderType == EscrowEnums.OrderType.FULL_PAYMENT) {
+            require(paymentToken.transfer(buyer, balance), "Refund failed");
+        } else {
+            uint256 refundAmount = _calculateRefundableAmount();
+            require(paymentToken.transfer(buyer, refundAmount), "Refund failed");
+        }
+        
+        orderStatus = EscrowEnums.OrderStatus.REFUND_BUYER;
+        emit OrderCancelled(msg.sender, balance);
     }
 
-    function setWithdrawPaused(bool _paused) external onlyRole(ADMIN_ROLE) {
-        withdrawPaused = _paused;
-        emit WithdrawPaused(msg.sender, _paused);
-    }
-
-    function _authorizeUpgrade(address newImplementation)
-        internal
-        override
-        onlyRole(DEFAULT_ADMIN_ROLE)
-    {}
-
-    // View functions
-    function getBuyerMileStone() external view returns (MileStone) {
-        return buyerInstallmentMileStone;
-    }
-
-    function getSellerPaymentRelease() external view returns (MileStone) {
-        return sellerPaymentReleaseMileStone;
-    }
-
-    function getOrderStatus() external view returns (OrderStatus) {
-        return ORDER_STATUS;
-    }
-
-    function getOrderDetails()
-        external
-        view
-        returns (
-            MileStone buyerMileStone,
-            MileStone sellerMileStone,
-            OrderStatus status,
-            OrderType orderType,
-            MileStoneDetails[] memory milestones
-        )
-    {
-        return (
-            buyerInstallmentMileStone,
-            sellerPaymentReleaseMileStone,
-            ORDER_STATUS,
-            ORDER_TYPE,
-            mileStoneDetails
+    /**
+     * @dev Raise a dispute
+     * @param duration Dispute duration in seconds
+     */
+    function raiseDispute(uint256 duration) external {
+        require(
+            hasRole(BUYER_ROLE, msg.sender) || 
+            hasRole(SELLER_ROLE, msg.sender),
+            "Not a party"
         );
+        disputeEndTime = block.timestamp + duration;
+        emit DisputeRaised(msg.sender, duration);
     }
 
-    function getMilestoneDetails(uint8 milestoneId)
-        external
-        view
-        returns (MileStoneDetails memory)
+    /**
+     * @dev Resolve a dispute
+     * @param buyerFavored Whether buyer should be favored
+     * @param refundAmount Amount to refund to favored party
+     */
+    function resolveDispute(bool buyerFavored, uint256 refundAmount) external onlyRole(ADMIN_ROLE) nonReentrant {
+        require(block.timestamp < disputeEndTime, "Dispute period ended");
+        require(paymentToken.balanceOf(address(this)) >= refundAmount, "Insufficient funds");
+        
+        address recipient = buyerFavored ? buyer : seller;
+        require(paymentToken.transfer(recipient, refundAmount), "Refund failed");
+        emit DisputeResolved(msg.sender, buyerFavored);
+    }
+
+    /**
+     * @dev Admin can adjust the last milestone amount (only decrease)
+     * @param id Milestone ID to adjust
+     * @param newAmount New amount (must be less than current amount)
+     */
+    function adjustLastMilestone(string memory id, uint256 newAmount) 
+        external 
+        onlyRole(ADMIN_ROLE) 
+        nonReentrant 
+        whenNotPaused 
     {
-        require(milestoneId < totalMilestones, "Invalid ID");
-        return mileStoneDetails[milestoneId];
+        require(!_allMilestonesCompleted(), "All milestones completed");
+        
+        Milestone.MilestoneData memory m = milestoneContract.getMilestone(id);
+        require(newAmount < m.totalAmount, "Can only decrease amount");
+        require(m.status == EscrowEnums.MilestoneStatus.FUNDED, "Milestone not funded");
+
+        // Calculate refund amount
+        uint256 refundAmount = m.totalAmount - newAmount;
+        
+        // Update milestone amount
+        milestoneContract.updateAmount(id, newAmount);
+        
+        // Refund difference to buyer
+        require(paymentToken.transfer(buyer, refundAmount), "Refund failed");
+
+        emit MilestoneAdjusted(id, newAmount, refundAmount);
     }
 
-    function getAllMilestones()
-        external
-        view
-        returns (MileStoneDetails[] memory)
-    {
-        return mileStoneDetails;
+    /**
+     * @dev Pause or unpause withdrawals
+     * @param paused Whether to pause withdrawals
+     */
+    function setWithdrawPaused(bool paused) external onlyRole(ADMIN_ROLE) {
+        withdrawPaused = paused;
+        emit WithdrawPaused(paused);
     }
 
-    function getTokenBalance() external view returns (uint256) {
-        return
-            isTokenAssociated
-                ? IERC20(TOKEN_ADDRESS).balanceOf(address(this))
-                : 0;
+    // ==============
+    // View Functions
+    // ==============
+
+    /**
+     * @dev Check if all milestones are completed
+     * @return bool True if all milestones are completed
+     */
+    function isOrderComplete() external view returns (bool) {
+        return _allMilestonesCompleted();
     }
+
+    /**
+     * @dev Get contract balance
+     * @return uint256 Current token balance
+     */
+    function getBalance() external view returns (uint256) {
+        return paymentToken.balanceOf(address(this));
+    }
+
+    // ========================
+    // Internal Utility Functions
+    // ========================
+
+    /**
+     * @dev Check if all milestones are completed
+     * @return bool True if all milestones are completed
+     */
+    function _allMilestonesCompleted() internal view returns (bool) {
+        Milestone.MilestoneData[] memory allMilestones = milestoneContract.getAllMilestones();
+        for (uint256 i = 0; i < allMilestones.length; i++) {
+            if (!milestoneCompleted[allMilestones[i].id]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @dev Calculate refundable amount for installment orders
+     * @return uint256 Total refundable amount
+     */
+    function _calculateRefundableAmount() internal view returns (uint256) {
+        uint256 refundAmount;
+        Milestone.MilestoneData[] memory allMilestones = milestoneContract.getAllMilestones();
+        
+        for (uint256 i = 0; i < allMilestones.length; i++) {
+            if (buyerApprovals[allMilestones[i].id] && !milestoneCompleted[allMilestones[i].id]) {
+                refundAmount += allMilestones[i].totalAmount;
+            }
+        }
+        
+        return refundAmount;
+    }
+
+    /**
+     * @dev Authorize contract upgrade
+     * @param newImplementation Address of new implementation
+     */
+    function _authorizeUpgrade(address newImplementation) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 }
