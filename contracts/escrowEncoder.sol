@@ -10,60 +10,34 @@ contract EscrowEncoder {
      * @param _seller Address of the seller
      * @param _royaltyReceiver Address to receive royalty payments
      * @param _orderType Type of order (0 for INSTALLMENT, 1 for FULL_PAYMENT)
-     * @param totalNumberOfMilestones Maximum number of milestones allowed
-     * @param milestonesData Array of initial milestone data (each containing id, name, totalAmount, sellerAmount, royaltyAmount)
+     * @param totalNumberOfMilestones Total number of milestones
      * @return bytes Encoded initialization data
      */
     function encodeInitializeData(
         address _paymentToken,
         address _admin,
+        address _defaultAdmin,
         address _buyer,
         address _seller,
         address _royaltyReceiver,
-        uint8 _orderType, // 0 = INSTALLMENT, 1 = FULL_PAYMENT
-        uint256 totalNumberOfMilestones,
-        MilestoneData[] memory milestonesData
+        uint8 _orderType,
+        uint256 totalNumberOfMilestones
     ) external pure returns (bytes memory) {
-        return abi.encodeWithSignature(
-            "initialize(address,address,address,address,address,uint8,uint256,(string,string,uint256,uint256,uint256)[])",
-            _paymentToken,
-            _admin,
-            _buyer,
-            _seller,
-            _royaltyReceiver,
-            _orderType,
-            totalNumberOfMilestones,
-            milestonesData
-        );
-    }
-
-    /**
-     * @dev Struct representing milestone data
-     */
-    struct MilestoneData {
-        string id;
-        string name;
-        uint256 totalAmount;
-        uint256 sellerAmount;
-        uint256 royaltyAmount;
-    }
-
-    /**
-     * @dev Encodes individual milestone data
-     * @param id Unique identifier for the milestone
-     * @param name Human-readable name
-     * @param totalAmount Total payment amount
-     * @param sellerAmount Amount going to seller
-     * @param royaltyAmount Amount going to royalty receiver
-     * @return bytes Encoded milestone data
-     */
-    function encodeMilestoneData(
-        string memory id,
-        string memory name,
-        uint256 totalAmount,
-        uint256 sellerAmount,
-        uint256 royaltyAmount
-    ) public pure returns (bytes memory) {
-        return abi.encode(id, name, totalAmount, sellerAmount, royaltyAmount);
+        return
+            abi.encodeWithSelector(
+                bytes4(
+                    keccak256(
+                        "initialize(address,address,address,address,address,address,uint8,uint256)"
+                    )
+                ),
+                _paymentToken,
+                _admin,
+                _defaultAdmin,
+                _buyer,
+                _seller,
+                _royaltyReceiver,
+                _orderType,
+                totalNumberOfMilestones
+            );
     }
 }
