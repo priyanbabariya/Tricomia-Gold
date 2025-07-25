@@ -34,7 +34,6 @@ contract Escrow is
     address public royaltyReceiver;
     address public buyer;
     address public seller;
-    uint256 public orderValue;
     EscrowEnums.OrderStatus public orderStatus;
     EscrowEnums.OrderType public orderType;
     
@@ -71,7 +70,6 @@ contract Escrow is
      * @param _buyer Buyer address
      * @param _seller Seller address
      * @param _royaltyReceiver Royalty recipient
-     * @param _orderValue Total order value
      * @param _orderType Order type (INSTALLMENT or FULL_PAYMENT)
      * @param _milestoneContract Milestone contract address
      */
@@ -81,7 +79,6 @@ contract Escrow is
         address _buyer,
         address _seller,
         address _royaltyReceiver,
-        uint256 _orderValue,
         EscrowEnums.OrderType _orderType,
         address _milestoneContract
     ) external initializer {
@@ -100,7 +97,6 @@ contract Escrow is
         royaltyReceiver = _royaltyReceiver;
         buyer = _buyer;
         seller = _seller;
-        orderValue = _orderValue;
         orderType = _orderType;
         orderStatus = EscrowEnums.OrderStatus.OPEN;
         milestoneContract = Milestone(_milestoneContract);
