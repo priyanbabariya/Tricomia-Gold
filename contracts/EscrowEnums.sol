@@ -39,4 +39,9 @@ library EscrowEnums {
         RELEASED,   // Admin released to seller
         PAID        // Funds fully distributed
     }
+
+   enum OrderMode {
+        SINGLE,
+        RECURRING
+    }
 }

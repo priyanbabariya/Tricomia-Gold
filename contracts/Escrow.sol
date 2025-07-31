@@ -35,9 +35,11 @@ contract Escrow is
     address public seller;
     EscrowEnums.OrderStatus public orderStatus;
     EscrowEnums.OrderType public orderType;
+    EscrowEnums.OrderMode public orderMode;
     bool public withdrawPaused;
     uint256 public disputeEndTime;
     uint256 public fullPaymentAmount;
+    uint256 public contratcId;
     bool public fullPaymentDeposited;
     bool public milestonesInitialized;
 
@@ -88,7 +90,9 @@ contract Escrow is
         address _seller,
         address _royaltyReceiver,
         uint8 _orderType,
-        uint256 totalNumberOfMilestones
+        uint256 totalNumberOfMilestones,
+        EscrowEnums.OrderMode _orderMode,
+        uint256 _contractId
     ) external initializer {
         // Initialize parent contracts
         __AccessControl_init();
@@ -119,6 +123,8 @@ contract Escrow is
 
         // Set order details
         orderType = EscrowEnums.OrderType(_orderType);
+        orderMode = _orderMode;
+        contratcId = _contractId ;
         orderStatus = EscrowEnums.OrderStatus.OPEN;
         _maxMilestones = totalNumberOfMilestones;
         milestonesInitialized = false;
