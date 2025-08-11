@@ -68,7 +68,7 @@ contract Bytes {
         address _royaltyReceiver,
         OrderType _orderType,
         uint256 _totalMilestones,
-        uint256 _recrringAmount,
+        uint256 _royaltyAmount,
         OrderMode _orderMode,
         string memory _contractId
     ) public  pure returns (bytes memory) {
@@ -83,7 +83,7 @@ contract Bytes {
                 _royaltyReceiver,
                 _orderType,
                 _totalMilestones,
-                _recrringAmount,
+                _royaltyAmount,
                 _orderMode,
                 _contractId
             );

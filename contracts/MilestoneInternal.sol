@@ -10,16 +10,23 @@ import "./EscrowEnums.sol";
  * @notice These functions are only callable by the main Escrow contract
  */
 contract MilestoneInternal is MilestoneStorage {
-     event MilestoneCreated(
-        string indexed id, 
-        string name, 
+    event MilestoneCreated(
+        string indexed id,
+        string name,
         uint256 totalAmount,
         uint256 sellerAmount,
         uint256 royaltyAmount
     );
 
-    event StatusChanged(string indexed id, EscrowEnums.MilestoneStatus newStatus);
-    event FundsReleased(string indexed id, uint256 sellerAmount, uint256 royaltyAmount);
+    event StatusChanged(
+        string indexed id,
+        EscrowEnums.MilestoneStatus newStatus
+    );
+    event FundsReleased(
+        string indexed id,
+        uint256 sellerAmount,
+        uint256 royaltyAmount
+    );
     event AmountAdjusted(string indexed id, uint256 newTotalAmount);
 
     /**
@@ -38,30 +45,47 @@ contract MilestoneInternal is MilestoneStorage {
         require(bytes(name).length > 0, "Empty name");
         require(_milestoneIndex[id] == 0, "Duplicate ID");
         uint256 buyerRoyalty = royaltyAmount / 2;
-        require(orderAmount + buyerRoyalty - discountAmount == totalAmount, "Amounts mismatch");
+        require(
+            orderAmount + buyerRoyalty - discountAmount == totalAmount,
+            "Amounts mismatch"
+        );
         require(_milestones.length < _maxMilestones, "Max milestones reached"); // New check
 
-        _milestones.push(MilestoneData({
-            id: id,
-            name: name,
-            orderAmount: orderAmount,
-            totalAmount: totalAmount,
-            sellerAmount: sellerAmount,
-            royaltyAmount: royaltyAmount,
-            discountAmount: discountAmount,
-            status: EscrowEnums.MilestoneStatus.INIT,
-            fundsReleased: false
-        }));
+        _milestones.push(
+            MilestoneData({
+                id: id,
+                name: name,
+                orderAmount: orderAmount,
+                totalAmount: totalAmount,
+                sellerAmount: sellerAmount,
+                royaltyAmount: royaltyAmount,
+                discountAmount: discountAmount,
+                status: EscrowEnums.MilestoneStatus.INIT,
+                fundsReleased: false
+            })
+        );
         _milestoneIndex[id] = _milestones.length;
-        emit MilestoneCreated(id, name, totalAmount, sellerAmount, royaltyAmount);
+        emit MilestoneCreated(
+            id,
+            name,
+            totalAmount,
+            sellerAmount,
+            royaltyAmount
+        );
     }
 
     /**
      * @dev Internal function to update milestone status
      */
-    function _updateStatus(string memory id, EscrowEnums.MilestoneStatus newStatus) internal {
+    function _updateStatus(
+        string memory id,
+        EscrowEnums.MilestoneStatus newStatus
+    ) internal {
         uint256 idx = _milestoneIndex[id] - 1;
-        require(uint256(newStatus) > uint256(_milestones[idx].status), "Status cannot be reversed");
+        require(
+            uint256(newStatus) > uint256(_milestones[idx].status),
+            "Status cannot be reversed"
+        );
         _milestones[idx].status = newStatus;
         emit StatusChanged(id, newStatus);
     }
@@ -72,7 +96,10 @@ contract MilestoneInternal is MilestoneStorage {
     function _markFundsReleased(string memory id) internal {
         uint256 idx = _milestoneIndex[id] - 1;
         MilestoneData storage m = _milestones[idx];
-        require(m.status == EscrowEnums.MilestoneStatus.RELEASED, "Not released");
+        require(
+            m.status == EscrowEnums.MilestoneStatus.RELEASED,
+            "Not released"
+        );
         require(!m.fundsReleased, "Already released");
         m.fundsReleased = true;
         emit FundsReleased(id, m.sellerAmount, m.royaltyAmount);
@@ -84,21 +111,26 @@ contract MilestoneInternal is MilestoneStorage {
     function _updateAmount(string memory id, uint256 newTotalAmount) internal {
         uint256 idx = _milestoneIndex[id] - 1;
         MilestoneData storage m = _milestones[idx];
-        require(m.status == EscrowEnums.MilestoneStatus.FUNDED, "Can only adjust funded milestones");
+        require(
+            m.status == EscrowEnums.MilestoneStatus.FUNDED,
+            "Can only adjust funded milestones"
+        );
         require(newTotalAmount < m.totalAmount, "Can only decrease amount");
-        
+
         uint256 royaltyPercentage = (m.royaltyAmount * 10000) / m.totalAmount; // Basis points
         m.totalAmount = newTotalAmount;
         m.royaltyAmount = (newTotalAmount * royaltyPercentage) / 10000;
         m.sellerAmount = newTotalAmount - m.royaltyAmount;
-        
+
         emit AmountAdjusted(id, newTotalAmount);
     }
 
     /**
      * @dev Internal view function to get milestone by ID
      */
-    function _getMilestone(string memory id) internal view returns (MilestoneData memory) {
+    function _getMilestone(
+        string memory id
+    ) internal view returns (MilestoneData memory) {
         require(_milestoneIndex[id] != 0, "Milestone not found");
         return _milestones[_milestoneIndex[id] - 1];
     }
@@ -106,7 +138,11 @@ contract MilestoneInternal is MilestoneStorage {
     /**
      * @dev Internal view function to get all milestones
      */
-    function _getAllMilestones() internal view returns (MilestoneData[] memory) {
+    function _getAllMilestones()
+        internal
+        view
+        returns (MilestoneData[] memory)
+    {
         return _milestones;
     }
 

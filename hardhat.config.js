@@ -15,11 +15,11 @@ module.exports = {
     },
   },
 
-  networks:{ 
+  networks: {
     hedera: {
       url: "https://testnet.hashio.io/api",
       chainId: 296,
-      accounts: [process.env.ACCOUNT_PRIVATE_KEY]
-    }
-  }
+      accounts: [process.env.HEDERA_ACCOUNT_PRIVATE_KEY],
+    },
+  },
 };
