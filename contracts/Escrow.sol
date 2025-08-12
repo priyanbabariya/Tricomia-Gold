@@ -7,7 +7,7 @@ import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol"
 import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
+import "hardhat/console.sol";
 /**
  * @title Advanced Escrow Contract
  * @notice Manages secure payments with milestones, royalty distribution, and dispute resolution
@@ -172,10 +172,9 @@ contract Escrow is
         uint256 amount;
 
         if (!isFirst) {
-
-            if(orderMode == EscrowEnums.OrderMode.RECURRING){
+            if (orderMode == EscrowEnums.OrderMode.RECURRING) {
                 amount = m.totalAmount + recurringAmount;
-            } else { 
+            } else {
                 amount = m.totalAmount;
             }
 
@@ -184,6 +183,7 @@ contract Escrow is
                 "Transfer failed"
             );
 
+            console.log("seller amount", m.sellerAmount);
 
             require(
                 paymentToken.transfer(seller, m.sellerAmount),
@@ -196,6 +196,10 @@ contract Escrow is
             );
 
             _updateStatus(id, EscrowEnums.MilestoneStatus.RELEASED);
+
+            _markFundsReleased(id);
+            sellerApprovals[id] = true;
+            milestoneCompleted[id] = true;
         } else {
             uint256 amount = m.totalAmount;
             require(
@@ -206,6 +210,7 @@ contract Escrow is
             _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
         }
 
+        isFirst = true;
         buyerApprovals[id] = true;
         emit FundsDeposited(id, amount);
     }
@@ -225,10 +230,10 @@ contract Escrow is
 
         uint256 totalRequired = _calculateTotalRequired();
 
-        if(orderMode == EscrowEnums.OrderMode.RECURRING) {
+        if (orderMode == EscrowEnums.OrderMode.RECURRING) {
             totalRequired = totalRequired + recurringAmount;
         }
-        
+
         require(totalRequired > 0, "No payment required");
         require(
             paymentToken.transferFrom(msg.sender, address(this), totalRequired),
@@ -248,6 +253,9 @@ contract Escrow is
         );
 
         _updateStatus(firstMilestoneId, EscrowEnums.MilestoneStatus.RELEASED);
+        _markFundsReleased(firstMilestoneId);
+        sellerApprovals[firstMilestoneId] = true;
+        milestoneCompleted[firstMilestoneId] = true;
 
         fullPaymentAmount = totalRequired;
         fullPaymentDeposited = true;
@@ -353,18 +361,39 @@ contract Escrow is
     /**
      * @dev Cancel order and refund buyer
      */
-    function cancelOrder() external onlyRole(ADMIN_ROLE) nonReentrant {
+    function cancelOrder(
+        address beneficiaryAddress,
+        uint256 recurringDeposit
+    ) external onlyRole(ADMIN_ROLE) nonReentrant {
         require(orderStatus != EscrowEnums.OrderStatus.CLOSED, "Order closed");
 
         uint256 balance = paymentToken.balanceOf(address(this));
         require(balance > 0, "No funds to refund");
 
         uint256 refundAmount = orderType == EscrowEnums.OrderType.FULL_PAYMENT
-            ? balance
-            : _calculateRefundableAmount();
+            ? _calculateRefundableAmountForFullpayment()
+            : _calculateRefundableAmountForInstallment();
 
-        require(refundAmount > 0, "Nothing to refund");
-        require(paymentToken.transfer(buyer, refundAmount), "Refund failed");
+        if (orderMode == EscrowEnums.OrderMode.RECURRING) {
+            require(
+                balance >= refundAmount + recurringDeposit,
+                "not enough money for pay"
+            );
+            require(
+                paymentToken.transfer(beneficiaryAddress, recurringDeposit),
+                "Refund failed"
+            );
+            require(
+                paymentToken.transfer(buyer, refundAmount),
+                "Refund failed"
+            );
+        } else {
+            require(balance >= refundAmount, "not enough money for pay");
+            require(
+                paymentToken.transfer(buyer, refundAmount),
+                "Refund failed"
+            );
+        }
 
         orderStatus = EscrowEnums.OrderStatus.REFUND_BUYER;
         emit OrderCancelled(msg.sender, refundAmount);
@@ -381,14 +410,16 @@ contract Escrow is
 
         MilestoneData memory m = _getMilestone(id);
         require(newAmount > 0 && newAmount < m.totalAmount, "Invalid amount");
-        require(
-            m.status == EscrowEnums.MilestoneStatus.FUNDED,
-            "Milestone not funded"
-        );
-
-        uint256 refundAmount = m.totalAmount - newAmount;
         _updateAmount(id, newAmount);
-        require(paymentToken.transfer(buyer, refundAmount), "Refund failed");
+        uint256 refundAmount;
+        if (m.status == EscrowEnums.MilestoneStatus.FUNDED) {
+            refundAmount = m.totalAmount - newAmount;
+            require(
+                paymentToken.transfer(buyer, refundAmount),
+                "Refund failed"
+            );
+        }
+
         emit MilestoneAdjusted(id, newAmount, refundAmount);
     }
 
@@ -462,7 +493,7 @@ contract Escrow is
         }
     }
 
-    function _calculateRefundableAmount()
+    function _calculateRefundableAmountForInstallment()
         internal
         view
         returns (uint256 refund)
@@ -473,7 +504,25 @@ contract Escrow is
                 buyerApprovals[milestones[i].id] &&
                 !milestoneCompleted[milestones[i].id]
             ) {
-                refund += milestones[i].sellerAmount;
+                refund += milestones[i].totalAmount;
+            }
+        }
+    }
+
+    function _calculateRefundableAmountForFullpayment()
+        internal
+        view
+        returns (uint256 refund)
+    {
+        require(
+            orderStatus == EscrowEnums.OrderStatus.CLOSED_FOR_BUYER,
+            "Invalid function call due to status mismatch"
+        );
+
+        MilestoneData[] memory milestones = _getAllMilestones();
+        for (uint256 i = 0; i < milestones.length; i++) {
+            if (!milestoneCompleted[milestones[i].id]) {
+                refund += milestones[i].totalAmount;
             }
         }
     }

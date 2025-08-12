@@ -147,7 +147,7 @@ describe("Escrow", function () {
       .connect(buyer)
       .payForMilestone("3dbbe16d-088f-4790-afb8-6216167841e6");
 
-    await escrow.connect(admin).cancelOrder(buyer.address, 500);
+    await escrow.connect(admin).cancelOrder();
   }, 10000);
 });
 
