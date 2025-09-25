@@ -7,6 +7,9 @@ import "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol"
 import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "./HederaTokenService.sol";
+import "./IHederaTokenService.sol";
+import "./HederaResponseCodes.sol";
 import "hardhat/console.sol";
 /**
  * @title Advanced Escrow Contract
@@ -18,7 +21,8 @@ contract Escrow is
     UUPSUpgradeable,
     AccessControlUpgradeable,
     ReentrancyGuardUpgradeable,
-    PausableUpgradeable
+    PausableUpgradeable,
+    HederaTokenService
 {
     using EscrowEnums for *;
 
@@ -51,23 +55,24 @@ contract Escrow is
     mapping(string => bool) public milestoneCompleted;
 
     // Events
-    event FundsDeposited(string indexed id, uint256 amount);
+    event FundsDeposited(string id, uint256 amount);
     event PaymentReleased(
-        string indexed id,
+        string id,
         uint256 sellerAmount,
         uint256 royaltyAmount
     );
-    event OrderCancelled(address indexed initiator, uint256 refundAmount);
-    event DisputeRaised(address indexed party, uint256 duration);
-    event DisputeResolved(address indexed resolver, bool buyerFavored);
+    event OrderCancelled(address initiator, uint256 refundAmount);
+    event DisputeRaised(address party, uint256 duration);
+    event DisputeResolved(address resolver, bool buyerFavored);
     event WithdrawPaused(bool paused);
-    event FullPaymentMade(address indexed buyer, uint256 amount);
+    event FullPaymentMade(address buyer, uint256 amount);
     event MilestoneAdjusted(
-        string indexed id,
+        string id,
         uint256 newAmount,
         uint256 refundAmount
     );
     event MilestonesInitialized(MilestoneData[] milestones);
+    event TokenAssociate();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -182,33 +187,15 @@ contract Escrow is
                 paymentToken.transferFrom(msg.sender, address(this), amount),
                 "Transfer failed"
             );
-
-            console.log("seller amount", m.sellerAmount);
-
-            require(
-                paymentToken.transfer(seller, m.sellerAmount),
-                "Seller transfer failed"
-            );
-
-            require(
-                paymentToken.transfer(royaltyReceiver, m.royaltyAmount),
-                "Royalty transfer failed"
-            );
-
-            _updateStatus(id, EscrowEnums.MilestoneStatus.RELEASED);
-
-            _markFundsReleased(id);
-            sellerApprovals[id] = true;
-            milestoneCompleted[id] = true;
         } else {
             uint256 amount = m.totalAmount;
             require(
                 paymentToken.transferFrom(msg.sender, address(this), amount),
                 "Transfer failed"
             );
-
-            _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
         }
+
+        _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
 
         isFirst = true;
         buyerApprovals[id] = true;
@@ -218,9 +205,12 @@ contract Escrow is
     /**
      * @dev Make full payment for entire order (FULL_PAYMENT mode)
      */
-    function makeFullPayment(
-        string memory firstMilestoneId
-    ) external onlyRole(BUYER_ROLE) nonReentrant whenNotPaused {
+    function makeFullPayment()
+        external
+        onlyRole(BUYER_ROLE)
+        nonReentrant
+        whenNotPaused
+    {
         require(milestonesInitialized, "Milestones not initialized");
         require(
             orderType == EscrowEnums.OrderType.FULL_PAYMENT,
@@ -239,23 +229,6 @@ contract Escrow is
             paymentToken.transferFrom(msg.sender, address(this), totalRequired),
             "Transfer failed"
         );
-
-        MilestoneData memory m = _getMilestone(firstMilestoneId);
-
-        require(
-            paymentToken.transfer(seller, m.sellerAmount),
-            "Seller transfer failed"
-        );
-
-        require(
-            paymentToken.transfer(royaltyReceiver, m.royaltyAmount),
-            "Royalty transfer failed"
-        );
-
-        _updateStatus(firstMilestoneId, EscrowEnums.MilestoneStatus.RELEASED);
-        _markFundsReleased(firstMilestoneId);
-        sellerApprovals[firstMilestoneId] = true;
-        milestoneCompleted[firstMilestoneId] = true;
 
         fullPaymentAmount = totalRequired;
         fullPaymentDeposited = true;
@@ -296,10 +269,6 @@ contract Escrow is
             paymentToken.transfer(seller, m.sellerAmount),
             "Seller transfer failed"
         );
-        require(
-            paymentToken.transfer(royaltyReceiver, m.royaltyAmount),
-            "Royalty transfer failed"
-        );
 
         // Update state
         _updateStatus(id, EscrowEnums.MilestoneStatus.RELEASED);
@@ -310,9 +279,18 @@ contract Escrow is
         // Finalize order if complete
         if (_allMilestonesCompleted()) {
             orderStatus = EscrowEnums.OrderStatus.CLOSED;
-            if (orderType == EscrowEnums.OrderType.FULL_PAYMENT) {
-                _refundRemainingBalance();
-            }
+            uint256 royaltyAmount = _calculateTotalRoyalty();
+            uint256 contractBalance = paymentToken.balanceOf(address(this));
+
+            require(
+                contractBalance >= royaltyAmount,
+                "Not enough fund to pay Royalty"
+            );
+            
+            require(
+                paymentToken.transfer(royaltyReceiver, royaltyAmount),
+                "Royalty transfer failed"
+            );
         }
 
         emit PaymentReleased(id, m.sellerAmount, m.royaltyAmount);
@@ -337,24 +315,24 @@ contract Escrow is
     /**
      * @dev Resolve dispute and distribute funds
      */
-    function resolveDispute(
-        bool buyerFavored,
-        uint256 refundAmount
-    ) external onlyRole(ADMIN_ROLE) nonReentrant {
-        require(block.timestamp < disputeEndTime, "Dispute period ended");
-        require(
-            refundAmount > 0 &&
-                refundAmount <= paymentToken.balanceOf(address(this)),
-            "Invalid amount"
-        );
+    // function resolveDispute(
+    //     bool buyerFavored,
+    //     uint256 refundAmount
+    // ) external onlyRole(ADMIN_ROLE) nonReentrant {
+    //     require(block.timestamp < disputeEndTime, "Dispute period ended");
+    //     require(
+    //         refundAmount > 0 &&
+    //             refundAmount <= paymentToken.balanceOf(address(this)),
+    //         "Invalid amount"
+    //     );
 
-        address recipient = buyerFavored ? buyer : seller;
-        require(
-            paymentToken.transfer(recipient, refundAmount),
-            "Transfer failed"
-        );
-        emit DisputeResolved(msg.sender, buyerFavored);
-    }
+    //     address recipient = buyerFavored ? buyer : seller;
+    //     require(
+    //         paymentToken.transfer(recipient, refundAmount),
+    //         "Transfer failed"
+    //     );
+    //     emit DisputeResolved(msg.sender, buyerFavored);
+    // }
 
     // ============== ADMIN FUNCTIONS ==============
 
@@ -366,29 +344,22 @@ contract Escrow is
         uint256 recurringDeposit
     ) external onlyRole(ADMIN_ROLE) nonReentrant {
         require(orderStatus != EscrowEnums.OrderStatus.CLOSED, "Order closed");
+        require(beneficiaryAddress == buyer || beneficiaryAddress == seller, "invalid beneficiary Address");
 
         uint256 balance = paymentToken.balanceOf(address(this));
-        require(balance > 0, "No funds to refund");
-
-        uint256 refundAmount = orderType == EscrowEnums.OrderType.FULL_PAYMENT
-            ? _calculateRefundableAmountForFullpayment()
-            : _calculateRefundableAmountForInstallment();
+        uint256 refundAmount = balance - recurringDeposit;
 
         if (orderMode == EscrowEnums.OrderMode.RECURRING) {
-            require(
-                balance >= refundAmount + recurringDeposit,
-                "not enough money for pay"
-            );
             require(
                 paymentToken.transfer(beneficiaryAddress, recurringDeposit),
                 "Refund failed"
             );
+
             require(
                 paymentToken.transfer(buyer, refundAmount),
                 "Refund failed"
             );
         } else {
-            require(balance >= refundAmount, "not enough money for pay");
             require(
                 paymentToken.transfer(buyer, refundAmount),
                 "Refund failed"
@@ -410,9 +381,12 @@ contract Escrow is
 
         MilestoneData memory m = _getMilestone(id);
         require(newAmount > 0 && newAmount < m.totalAmount, "Invalid amount");
-        _updateAmount(id, newAmount);
+        _updateAmount(id, newAmount, orderStatus);
         uint256 refundAmount;
-        if (m.status == EscrowEnums.MilestoneStatus.FUNDED) {
+        if (
+            m.status == EscrowEnums.MilestoneStatus.FUNDED ||
+            orderStatus == EscrowEnums.OrderStatus.CLOSED_FOR_BUYER
+        ) { 
             refundAmount = m.totalAmount - newAmount;
             require(
                 paymentToken.transfer(buyer, refundAmount),
@@ -429,6 +403,22 @@ contract Escrow is
     function setWithdrawPaused(bool paused) external onlyRole(ADMIN_ROLE) {
         withdrawPaused = paused;
         emit WithdrawPaused(paused);
+    }
+
+    /**
+     * @dev Associates the contract with the specified token using HederaTokenService.
+     *      Calls tokenAssociate function on MilestoneContract and RoyaltyContract.
+     */
+    function tokenAssociate() external onlyRole(ADMIN_ROLE) {
+        int256 response = HederaTokenService.associateToken(
+            address(this),
+            address(paymentToken)
+        );
+        if (response != HederaResponseCodes.SUCCESS) {
+            revert("Associate Failed");
+        }
+
+        emit TokenAssociate();
     }
 
     // ============== VIEW FUNCTIONS ==============
@@ -483,6 +473,13 @@ contract Escrow is
         MilestoneData[] memory milestones = _getAllMilestones();
         for (uint256 i = 0; i < milestones.length; i++) {
             total += milestones[i].totalAmount;
+        }
+    }
+
+    function _calculateTotalRoyalty() internal view returns (uint256 total) {
+        MilestoneData[] memory milestones = _getAllMilestones();
+        for (uint256 i = 0; i < milestones.length; i++) {
+            total += milestones[i].royaltyAmount;
         }
     }
 

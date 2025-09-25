@@ -3,7 +3,7 @@
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^6.0.0",
     "@openzeppelin/hardhat-upgrades": "^3.9.0",
-    "hardhat": "^2.25.0"
+    "hardhat": "^2.26.3"
   },
   "dependencies": {
     "@hashgraph/sdk": "^2.67.0",

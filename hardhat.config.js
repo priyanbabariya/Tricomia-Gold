@@ -12,6 +12,15 @@ module.exports = {
         enabled: true,
         runs: 200,
       },
+      metadata: {
+        // Ensure the metadata hash is included (necessary for full metadata JSON)
+        bytecodeHash: "ipfs",
+      },
+      outputSelection: {
+        "*": {
+          "*": ["abi", "evm.bytecode", "evm.deployedBytecode", "metadata"],
+        },
+      },
     },
   },
 
