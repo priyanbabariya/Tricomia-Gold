@@ -28,8 +28,8 @@ contract EscrowFactory is
 
     // Event emitted when a new proxy is deployed
     event ProxyDeployed(
-        address indexed proxyAddress,
-        address indexed logicAddress,
+        address proxyAddress,
+        address logicAddress,
         string orderId
     );
 

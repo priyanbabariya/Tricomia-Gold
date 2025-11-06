@@ -174,26 +174,26 @@ contract Escrow is
         MilestoneData memory m = _getMilestone(id);
         require(m.status == EscrowEnums.MilestoneStatus.INIT, "Invalid status");
 
-        uint256 amount;
+        // uint256 amount;
 
-        if (!isFirst) {
-            if (orderMode == EscrowEnums.OrderMode.RECURRING) {
-                amount = m.totalAmount + recurringAmount;
-            } else {
-                amount = m.totalAmount;
-            }
+        // if (!isFirst) {
+        //     if (orderMode == EscrowEnums.OrderMode.RECURRING) {
+        //         amount = m.totalAmount + recurringAmount;
+        //     } else {
+        //         amount = m.totalAmount;
+        //     }
 
-            require(
-                paymentToken.transferFrom(msg.sender, address(this), amount),
-                "Transfer failed"
-            );
-        } else {
+        //     require(
+        //         paymentToken.transferFrom(msg.sender, address(this), amount),
+        //         "Transfer failed"
+        //     );
+        // } else {
             uint256 amount = m.totalAmount;
             require(
                 paymentToken.transferFrom(msg.sender, address(this), amount),
                 "Transfer failed"
             );
-        }
+        // }
 
         _updateStatus(id, EscrowEnums.MilestoneStatus.FUNDED);
 
@@ -464,7 +464,8 @@ contract Escrow is
                 m.totalAmount,
                 m.sellerAmount,
                 m.royaltyAmount,
-                m.discountAmount
+                m.discountAmount,
+                m.recurringAmount
             );
         }
     }

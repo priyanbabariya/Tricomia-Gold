@@ -14,6 +14,7 @@ contract MilestoneStorage {
         uint256 sellerAmount;
         uint256 royaltyAmount;
         uint256 discountAmount;
+        uint256 recurringAmount; 
         EscrowEnums.MilestoneStatus status;
         bool fundsReleased;
     }

@@ -39,14 +39,15 @@ contract MilestoneInternal is MilestoneStorage {
         uint256 totalAmount,
         uint256 sellerAmount,
         uint256 royaltyAmount,
-        uint256 discountAmount
+        uint256 discountAmount,
+        uint256 recurringAmount
     ) internal virtual {
         require(bytes(id).length > 0, "Empty ID");
         require(bytes(name).length > 0, "Empty name");
         require(_milestoneIndex[id] == 0, "Duplicate ID");
         uint256 buyerRoyalty = royaltyAmount / 2;
         require(
-            orderAmount + buyerRoyalty - discountAmount == totalAmount,
+            orderAmount + buyerRoyalty - discountAmount + recurringAmount == totalAmount,
             "Amounts mismatch"
         );
         require(_milestones.length < _maxMilestones, "Max milestones reached"); // New check
@@ -60,6 +61,7 @@ contract MilestoneInternal is MilestoneStorage {
                 sellerAmount: sellerAmount,
                 royaltyAmount: royaltyAmount,
                 discountAmount: discountAmount,
+                recurringAmount: recurringAmount,
                 status: EscrowEnums.MilestoneStatus.INIT,
                 fundsReleased: false
             })
